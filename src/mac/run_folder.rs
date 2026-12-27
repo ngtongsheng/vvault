@@ -6,7 +6,8 @@ use std::fs::{self, DirBuilder, File, TryLockError};
 use std::io::{self, Write};
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::thread;
+use std::time::{Duration, Instant, SystemTime};
 
 use super::commands::{UMOUNT, retry, run, text};
 use super::log::Log;
@@ -53,6 +54,20 @@ impl Mark {
         }
     }
 }
+
+/// How the process that served a vault ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum End {
+    /// It took its folder away, which it does last.
+    Closed,
+    /// It left its folder behind.
+    Died,
+    /// It has not ended.
+    NotYet,
+}
+
+/// Between two looks at a process that is ending.
+const LOOK_AGAIN: Duration = Duration::from_millis(20);
 
 /// The folder of all run folders.
 pub fn all() -> io::Result<PathBuf> {
@@ -197,18 +212,48 @@ impl RunFolder {
         self.path.exists()
     }
 
-    /// Whether the process that made it still runs.
+    /// Whether the process that made it still runs. Not so while the folder is made or taken away, when it has no lock:
+    /// a process that is gone is told by [`Self::has_died`].
     pub fn is_served(&self) -> io::Result<bool> {
+        Ok(self.lock_is_held()? == Some(true))
+    }
+
+    /// Whether the process that made it ended without taking it away.
+    pub fn has_died(&self) -> io::Result<bool> {
+        // It may have taken the lock file away and ended since that was opened.
+        Ok(self.lock_is_held()? == Some(false) && self.path.join(LOCK).exists())
+    }
+
+    /// `None` without a lock file.
+    fn lock_is_held(&self) -> io::Result<Option<bool>> {
         let lock = match File::open(self.path.join(LOCK)) {
-            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(false),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
             lock => lock?,
         };
         // Shared, so that two that look do not take each other for the process.
         match lock.try_lock_shared() {
-            Ok(()) => Ok(false),
-            Err(TryLockError::WouldBlock) => Ok(true),
+            Ok(()) => Ok(Some(false)),
+            Err(TryLockError::WouldBlock) => Ok(Some(true)),
             Err(TryLockError::Error(e)) => Err(e),
         }
+    }
+
+    /// Waits until the process that serves the vault has ended, for `limit` after it last was seen saving the vault file.
+    pub fn wait_for_end(&self, limit: Duration) -> io::Result<End> {
+        let mut deadline = Instant::now() + limit;
+        while self.exists() {
+            if self.has_died()? {
+                return Ok(End::Died);
+            }
+            if self.has(Mark::Saving) {
+                deadline = Instant::now() + limit;
+            }
+            if Instant::now() > deadline {
+                return Ok(End::NotYet);
+            }
+            thread::sleep(LOOK_AGAIN);
+        }
+        Ok(End::Closed)
     }
 
     /// Never recursive: a mount that is still there must not be emptied.
@@ -230,7 +275,15 @@ impl RunFolder {
     }
 
     /// Takes away what a process that was killed, a logout or a restart left behind.
-    pub fn clean_up(&self, _turn: &Turn) -> io::Result<()> {
+    pub fn clean_up(&self, turn: &Turn) -> io::Result<()> {
+        match self.take_away(turn) {
+            // Its process was just ending, and was faster.
+            Err(_) if !self.exists() => Ok(()),
+            done => done,
+        }
+    }
+
+    fn take_away(&self, _turn: &Turn) -> io::Result<()> {
         let nfs = self.nfs();
         // Finds the disk by the image it comes from: by its number it could be another one after a restart. The guard of
         // that opening may be at it too. Nothing here may look at `nfs` itself before it is unmounted: with nobody to
@@ -251,7 +304,10 @@ impl RunFolder {
                 fs::remove_dir(parent)?;
             }
         }
-        retry(|| self.remove())
+        retry(|| match self.remove() {
+            Err(_) if !self.exists() => Ok(()),
+            removed => removed,
+        })
     }
 }
 
@@ -269,5 +325,69 @@ fn remove_if_there(path: &Path) -> io::Result<()> {
     match fs::remove_file(path) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
         removed => removed,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// As a process that serves a vault makes it.
+    fn served(name: &str) -> (RunFolder, File) {
+        let path =
+            std::env::temp_dir().join(format!("vvault-run-{}-{name}.1-1", std::process::id()));
+        fs::create_dir(&path).unwrap();
+        fs::create_dir(path.join(NFS)).unwrap();
+        let lock = File::create(path.join(LOCK)).unwrap();
+        lock.lock().unwrap();
+        let run = RunFolder {
+            vault: name.to_owned(),
+            path,
+        };
+        run.set(Mark::On).unwrap();
+        (run, lock)
+    }
+
+    const LIMIT: Duration = Duration::from_millis(200);
+
+    #[test]
+    fn a_folder_that_is_being_taken_away_is_not_one_of_a_dead_process() {
+        let (run, lock) = served("ending");
+        assert!(run.is_served().unwrap() && !run.has_died().unwrap());
+        // `remove` stopped between its last two steps.
+        fs::remove_dir(run.nfs()).unwrap();
+        run.clear(Mark::On).unwrap();
+        fs::remove_file(run.path.join(LOCK)).unwrap();
+        assert!(!run.is_served().unwrap() && !run.has_died().unwrap());
+        assert_eq!(run.wait_for_end(LIMIT).unwrap(), End::NotYet);
+        let ending = run.clone();
+        let process = thread::spawn(move || {
+            thread::sleep(LIMIT);
+            fs::remove_dir(&ending.path).unwrap();
+            drop(lock);
+        });
+        let end = run.wait_for_end(Duration::from_secs(30)).unwrap();
+        process.join().unwrap();
+        assert_eq!(end, End::Closed);
+    }
+
+    #[test]
+    fn a_process_that_left_its_folder_has_died() {
+        let (run, lock) = served("dead");
+        assert_eq!(run.wait_for_end(LIMIT).unwrap(), End::NotYet);
+        drop(lock);
+        assert!(!run.is_served().unwrap());
+        assert_eq!(run.wait_for_end(LIMIT).unwrap(), End::Died);
+        run.remove().unwrap();
+    }
+
+    #[test]
+    fn cleaning_up_after_a_process_that_was_faster_is_no_error() {
+        let (run, lock) = served("faster");
+        run.remove().unwrap();
+        let turn = Turn(lock);
+        let started = Instant::now();
+        run.clean_up(&turn).unwrap();
+        assert!(started.elapsed() < Duration::from_secs(10));
     }
 }

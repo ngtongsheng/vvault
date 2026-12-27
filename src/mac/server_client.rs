@@ -15,7 +15,7 @@ use super::commands::{DF, UMOUNT, run, run_within, text};
 use super::helper;
 use super::mount_listing::MountTable;
 use super::private_folder;
-use super::run_folder::{self, Mark, RunFolder, Turn};
+use super::run_folder::{self, End, Mark, RunFolder, Turn};
 use super::server::{OnRequest, Reply, already_on};
 use crate::mount_folder;
 use crate::ops::OnVault;
@@ -58,7 +58,8 @@ pub fn make_folder(entry: &VaultEntry) -> Result<(), Error> {
     private_folder::check(parent, private_folder::own_uid(&entry.mount)?)
 }
 
-/// Takes away what is left of a vault whose process was killed. True if there was something.
+/// Takes away what is left of a vault whose process was killed. True if there was something, and not only a process that
+/// was just ending by itself.
 pub fn clean_up(name: &str) -> Result<bool, Error> {
     let is_left = || -> io::Result<Vec<RunFolder>> {
         let mut left = Vec::new();
@@ -74,10 +75,12 @@ pub fn clean_up(name: &str) -> Result<bool, Error> {
     }
     // A process that is just starting has its folder before its lock, but it has the turn first.
     let turn = Turn::wait()?;
+    let mut died = false;
     for run in is_left()? {
+        died |= run.has_died()?;
         run.clean_up(&turn)?;
     }
-    Ok(true)
+    Ok(died)
 }
 
 /// The outer error means that the process could not be started or asked, the inner one is its answer.
@@ -167,25 +170,18 @@ fn close(name: &str) -> Result<String, Error> {
         .folder()?
         .ok_or_else(|| Error::other(format!("{name}: its folder is not known")))?;
     unmount(name, &run, &folder)?;
-    let mut deadline = Instant::now() + END_WITHIN;
-    while run.exists() {
-        if !run.is_served()? && run.exists() {
+    match run.wait_for_end(END_WITHIN)? {
+        End::Closed => Ok(format!("{name} is off")),
+        End::Died => {
             clean_up(name)?;
-            return Err(Error::other(format!(
+            Err(Error::other(format!(
                 "{name} is off, but its process ended with an error; turn it on again and check your last changes"
-            )));
+            )))
         }
-        if run.has(Mark::Saving) {
-            deadline = Instant::now() + END_WITHIN;
-        }
-        if Instant::now() > deadline {
-            return Err(Error::other(format!(
-                "{name}: its folder is closed, but the process that serves it does not end"
-            )));
-        }
-        thread::sleep(STEP);
+        End::NotYet => Err(Error::other(format!(
+            "{name}: its folder is closed, but the process that serves it does not end"
+        ))),
     }
-    Ok(format!("{name} is off"))
 }
 
 fn unmount(name: &str, run_folder: &RunFolder, folder: &Path) -> Result<(), Error> {
