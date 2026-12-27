@@ -43,6 +43,9 @@ const LAST_WRITES_OF_OFF: Duration = Duration::from_secs(5);
 const LOOK_AGAIN: Duration = Duration::from_millis(5);
 /// The longest line that says what to open: two paths and a name.
 const LONGEST_REQUEST: usize = 64 << 10;
+/// Older vaults may have longer passwords than a new one can get, but none that comes near this. Memory for a size that
+/// nobody checked can end the process.
+const LONGEST_PASSWORD: usize = 1 << 20;
 
 #[derive(Serialize, Deserialize)]
 pub struct OnRequest {
@@ -138,6 +141,11 @@ struct OpenVault {
 impl OpenVault {
     fn open(request: &OnRequest, input: &mut File) -> Result<(Self, String), Error> {
         let OnRequest { name, folder, .. } = request;
+        if request.password_bytes > LONGEST_PASSWORD {
+            return Err(Error::other(format!(
+                "the password is longer than {LONGEST_PASSWORD} bytes"
+            )));
+        }
         system::check()?;
         // Held until the vault is on.
         let turn = Turn::wait()?;

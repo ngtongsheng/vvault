@@ -363,6 +363,25 @@ fn missing_name_with_closed_stdin_is_input_needed() {
     }
 }
 
+/// Such a size ended the process that serves a vault, once by a signal. This is refused before anything is mounted.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_password_size_that_no_memory_holds_is_refused() {
+    let env = TempEnv::new("mac-password-size");
+    for bytes in [(1 << 20) + 1, 1 << 62, usize::MAX] {
+        let request = serde_json::json!({
+            "name": NAME,
+            "file": env.vault_file(NAME),
+            "folder": env.dir,
+            "password_bytes": bytes,
+        });
+        let output = env.run_with_stdin(&["serve"], &format!("{request}\n{PASSWORD}"));
+        let answer = String::from_utf8_lossy(&output.stdout);
+        assert_eq!(output.status.code(), Some(0), "{bytes}: {answer}");
+        assert!(answer.contains("the password is longer than"), "{answer}");
+    }
+}
+
 /// Real mounts are in `mac_mount.rs`. This is refused before anything is mounted.
 #[cfg(target_os = "macos")]
 #[test]

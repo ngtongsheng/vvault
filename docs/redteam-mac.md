@@ -172,7 +172,7 @@ run takes that for the earlier setting. **Fix:** keep it in the saved file of RM
   and odd labels and names. Each opened or was refused in under 30 s, a refused file stayed the same, nothing was left.
   macOS shows `..` and `/` in names with other characters.
 - **Input of the server and the guard** (`19`): broken, short and endless requests are refused. A password size of some
-  EiB ends the server; only the owner's own programs can send it. The guard showed no memory error.
+  EiB ended the server; only the owner's own programs can send it, and it is refused now. The guard showed no memory error.
 - **Names in `ps`**: only `vvault serve`, and the guard with the path of the image. Request and password go through a pipe.
 - **Prepared headers** (`05`, `tests/redteam_shared.rs`): unknown codes, large key costs and wrong sizes are refused. One
   damaged header opens from the backup, with a warning.

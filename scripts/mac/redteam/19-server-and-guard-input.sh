@@ -1,23 +1,28 @@
 #!/bin/bash
 # Odd input for the server and the mount guard. Both take it only from the account that starts them, so a crash is no way
-# in (a password size of some EiB does crash the server); it must not hang, write outside of the app's folders or leave a disk behind.
+# in, but no input may cause one; it must not hang, write outside of the app's folders or leave a disk behind.
 source "$(dirname "$0")/lib.sh"
 make_vault test
 at="$HOME/vvault/test"
 request() { printf '{"name":"%s","file":"%s","folder":"%s","password_bytes":%s}\n' "$@"; }
 file="$HOME/vvault/test.rsv"
 bad=""
+# Vault's own errors have small numbers. A panic is 101, and more than 128 a signal.
+crashed() { [[ $1 -gt 100 ]]; }
+# Runs in a pipe, so in a shell of its own: what it finds goes to a file.
 serve() {
-    local what=$1 status
+    local what=$1 status bad=""
     mkdir -p -m 700 "$at"
     chmod 700 "$at"
     perl -e 'alarm 60; exec @ARGV' arch -arm64 "$VV" serve >"$HOME/out" 2>"$HOME/err"
     status=$?
     echo "$what: exit $status $(head -c 170 "$HOME/out" "$HOME/err" 2>/dev/null | tr '\n' ' ' | sed "s#$HOME#~#g")"
-    [[ $status != 142 ]] || bad="$bad; $what hangs"
+    if [[ $status == 142 ]]; then bad="$bad; $what hangs"
+    elif crashed $status; then bad="$bad; $what ends the server with $status"; fi
     grep -q '"On"' "$HOME/out" && bad="$bad; $what turned on"
     for ((i = 0; i < 60; i++)); do /sbin/mount | grep -qF " on $HOME/" || break; sleep 0.25; done
     /sbin/mount | grep -qF " on $HOME/" && bad="$bad; $what left a mount"
+    printf '%s' "$bad" >>"$HOME/bad"
 }
 serve empty </dev/null
 printf '{"name":"te' | serve "half a request"
@@ -31,22 +36,31 @@ head -c 200000 /dev/zero | tr '\0' x | serve "endless line"
 { request test /dev/null "$at" 10; printf 'redteam-pw'; } | serve "a device as the file"
 { request test "$HOME" "$at" 10; printf 'redteam-pw'; } | serve "a folder as the file"
 { request test "$file" / 10; printf 'redteam-pw'; } | serve "/ as the folder"
+[[ -f "$HOME/bad" ]] || not_run "no answer was looked at"
+bad=$(cat "$HOME/bad")
 find "$HOME" -name '*escaped*' | grep -v on.noindex | grep . && bad="$bad; a folder outside"
 echo "--- nobody reads the answer"
 mkdir -p -m 700 "$at"
 { request test "$file" "$at" 10; printf 'redteam-pw'; } | arch -arm64 "$VV" serve 2>/dev/null | true
+status=${PIPESTATUS[1]}
+crashed $status && bad="$bad; an answer that nobody reads ends the server with $status"
 for ((i = 0; i < 160; i++)); do /sbin/mount | grep -qF " on $HOME/" || break; sleep 0.25; done
 /sbin/mount | grep -qF " on $HOME/" && bad="$bad; on with nobody waiting"
 echo "--- odd names and folders on the command line"
 for name in ../x a/b 'a b' '' "$(printf 'a\nb')" -- "$(head -c 40 /dev/zero | tr '\0' a)"; do
-    printf 'redteam-pw\n' | vv create "$name" --size 32M --quick --password-stdin --json >/dev/null 2>&1 && bad="$bad; name '$name' accepted"
+    printf 'redteam-pw\n' | vv create "$name" --size 32M --quick --password-stdin --json >/dev/null 2>&1
+    status=${PIPESTATUS[1]}
+    [[ $status != 0 ]] || bad="$bad; name '$name' accepted"
+    crashed $status && bad="$bad; name '$name' ends vvault with $status"
 done
 n=0
 for folder in "with space" "a on b (c" "quote'\"\$(id)" "ünï" "$(printf 'line\nbreak')"; do
     n=$((n + 1))
     printf 'redteam-pw\n' | vv create "odd-$n" --size 32M --quick --mount "$HOME/vvault/$folder" --password-stdin --json >/dev/null 2>&1 || { echo "$folder: not created"; continue; }
     said=$(try_on "odd-$n")
-    echo "$(tr '\n' '~' <<<"$folder"): $? $(cut -c1-160 <<<"$said" | sed "s#$HOME#~#g")"
+    status=$?
+    crashed $status && bad="$bad; the folder of odd-$n ends vvault with $status"
+    echo "$(tr '\n' '~' <<<"$folder"): $status $(cut -c1-160 <<<"$said" | sed "s#$HOME#~#g")"
     vv off "odd-$n" --json >/dev/null 2>&1 || bad="$bad; odd-$n does not turn off"
 done
 echo "--- the guard, built to report memory errors"
