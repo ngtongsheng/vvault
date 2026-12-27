@@ -1,6 +1,6 @@
 # Checks shared vaults of vvault on this PC. Start it from a NORMAL window (not as administrator):
 #   powershell -NoProfile -ExecutionPolicy Bypass -File <this file>
-# One admin prompt. About 5 minutes of steps that the script shows, then about 20 minutes without you.
+# One admin prompt. About 5 minutes of steps that the script shows, then about 15 minutes without you.
 # Turn every vault off and close the Vault window first. Do not plug in or pull out any drive while it runs.
 # The installed vvault 0.4.1 is removed for the test and put back. Test vaults only, in folders the script makes; your
 # vault list and your vault files are not read or changed. The last line is PASS or FAIL <case>.
@@ -322,7 +322,7 @@ function Invoke-Steps([scriptblock]$StillWorth) {
         } $StillWorth
         Say 'RESULT step 3: off'
         $result = 'PASS'
-        if (-not $Rehearse) { Write-Host ''; Write-Host 'Done with your part. Leave this window open, about 20 minutes. Do not plug in drives.' -ForegroundColor Green }
+        if (-not $Rehearse) { Write-Host ''; Write-Host 'Done with your part. Leave this window open, about 15 minutes. Do not plug in drives.' -ForegroundColor Green }
     } catch {
         $result = "FAIL $step $($_.Exception.Message)"
         Say "step failed: $result"
@@ -393,7 +393,10 @@ function Show-Progress {
         $new = $reader.ReadToEnd()
         $script:Shown = $file.Position
     } finally { $file.Close() }
-    foreach ($line in $new -split "\r?\n" | Where-Object { $_ }) {
+    # The service's lines go into the log, not onto the screen. The first pass is the released version, which has no
+    # shared vaults.
+    foreach ($line in $new -split "\r?\n" | Where-Object { $_ -and $_ -notmatch 'service\.log:|UNCONFIRMED' }) {
+        $line = $line -replace '(RESULT baseline RT-16) ERROR.*', "`$1 cannot run on $BaselineVersion, as expected"
         if ($line.Length -gt 160) { $line = $line.Substring(0, 160) + '...' }
         Write-Host "  $line" -ForegroundColor DarkGray
     }

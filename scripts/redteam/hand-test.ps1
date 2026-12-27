@@ -11,7 +11,9 @@ function Test-HandVolume([string]$Mount, [string]$Sid) {
     $system = (Get-Volume -Path $guid).FileSystem
     $bus = (Get-Disk -Number $partition.DiskNumber).BusType
     $list = [IO.File]::GetAccessControl($guid.TrimEnd('\')).Sddl
-    $closed = $list -eq "O:BAG:SYD:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;0x1301bf;;;$Sid)"
+    # Windows writes some accounts short (LA for the built-in administrator), so write the expected list the same way.
+    $wanted = New-Object Security.AccessControl.RawSecurityDescriptor("O:BAG:SYD:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;0x1301bf;;;$Sid)")
+    $closed = $list -eq $wanted.GetSddlForm('All')
     Write-Log "hand: volume filesystem=$system bus=$bus closed=$closed"
     if ("$system" -ne 'exFAT' -or "$bus" -ne 'iSCSI') { return "the volume is $system on $bus, not exFAT on iSCSI" }
     if (-not $closed) { return "the volume has the list $list" }
