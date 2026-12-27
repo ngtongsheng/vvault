@@ -219,6 +219,8 @@ The vault protects the files inside it, not the traces that opening them leaves 
 | `... could be replaced by another account ...` | On a Mac: the app is in a folder that others can change. Move it to Applications. |
 | `... was replaced or taken away while ... was on ...` | On a Mac: something put another file in the place of the vault file, for example a sync program. Your last changes are in the file that the message names. Add it with `vvault add`, compare both, then delete one. |
 | `something else than Vault took its volume away ...` | On a Mac: a forced unmount, a logout or another account closed the vault. What was saved is there; look at files that were open. |
+| `not everything could be written to the vault file ...` | On a Mac: the disk with the vault file was full, failed or was unplugged. The vault is off. Make room or plug it in, turn the vault on and look at what you changed last. |
+| `its process ended before it was done ...` | On a Mac: a crash, a logout or a restart while the vault was on. The vault is on again; look at files that were open. |
 | `... vaults are on; turn one off first` | Turn one off. |
 | `the vault file is missing` or `FILE MISSING` | Put the file back (plug its disk in), or delete the vault from the list. |
 | `... the primary vault header is damaged ...` | The vault is on: copy your files out and make a new vault. |

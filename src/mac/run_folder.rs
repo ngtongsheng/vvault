@@ -329,11 +329,11 @@ fn remove_if_there(path: &Path) -> io::Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
 
     /// As a process that serves a vault makes it.
-    fn served(name: &str) -> (RunFolder, File) {
+    pub fn served(name: &str) -> (RunFolder, File) {
         let path =
             std::env::temp_dir().join(format!("vvault-run-{}-{name}.1-1", std::process::id()));
         fs::create_dir(&path).unwrap();

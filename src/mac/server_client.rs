@@ -44,7 +44,14 @@ pub fn make_folder(entry: &VaultEntry) -> Result<(), Error> {
         }
     }
     // Before looking into the folder, where a dead volume may still be mounted.
-    clean_up(&entry.name)?;
+    if clean_up(&entry.name)? {
+        // Said by the `on` that comes next, unless the process left word itself.
+        closing_note::leave_first(
+            &run_folder::all()?,
+            &entry.name,
+            "its process ended before it was done, as after a crash or a logout; look at what you changed last",
+        )?;
+    }
     let parent = entry
         .mount
         .parent()
@@ -141,7 +148,11 @@ pub fn turn_off(name: &str) -> Result<String, Error> {
 
 /// Fails with the note about the last closing of a vault that is off, if there is one. It is said once.
 pub fn say_note(name: &str) -> Result<(), Error> {
-    match closing_note::take(&run_folder::all()?, name)? {
+    say_note_in(&run_folder::all()?, name)
+}
+
+pub fn say_note_in(all: &Path, name: &str) -> Result<(), Error> {
+    match closing_note::take(all, name)? {
         Some(note) => Err(Error::other(format!("{name} is off, but {note}"))),
         None => Ok(()),
     }
@@ -174,6 +185,8 @@ fn close(name: &str) -> Result<String, Error> {
         End::Closed => Ok(format!("{name} is off")),
         End::Died => {
             clean_up(name)?;
+            // It says more, if it is there.
+            say_note(name)?;
             Err(Error::other(format!(
                 "{name} is off, but its process ended with an error; turn it on again and check your last changes"
             )))

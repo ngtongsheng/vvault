@@ -14,6 +14,14 @@ pub fn leave(folder: &Path, vault: &str, note: &str) -> io::Result<()> {
     fs::write(path(folder, vault), note)
 }
 
+/// Only if there is no note yet.
+pub fn leave_first(folder: &Path, vault: &str, note: &str) -> io::Result<()> {
+    match path(folder, vault).try_exists()? {
+        true => Ok(()),
+        false => leave(folder, vault, note),
+    }
+}
+
 /// The note, which is gone then.
 pub fn take(folder: &Path, vault: &str) -> io::Result<Option<String>> {
     let path = path(folder, vault);
@@ -36,6 +44,9 @@ mod tests {
         assert_eq!(take(&dir, "b").unwrap(), None);
         assert_eq!(take(&dir, "a").unwrap().as_deref(), Some("look at this"));
         assert_eq!(take(&dir, "a").unwrap(), None);
+        leave_first(&dir, "a", "first").unwrap();
+        leave_first(&dir, "a", "second").unwrap();
+        assert_eq!(take(&dir, "a").unwrap().as_deref(), Some("first"));
         fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -128,6 +128,14 @@ impl Home {
         left
     }
 
+    /// Without the lines about `disk`.
+    fn assert_nothing_left_but(&self, disk: &Path) {
+        let disk = disk.display().to_string();
+        let mut left = self.left();
+        left.retain(|line| !line.contains(&disk));
+        assert_eq!(left, [""; 0]);
+    }
+
     fn assert_nothing_left(&self) {
         assert_eq!(self.left(), [""; 0]);
     }
@@ -304,6 +312,73 @@ fn the_owner_is_told_when_a_file_was_replaced_or_a_volume_taken_away() {
     home.assert_nothing_left();
 }
 
+/// A disk image of its own for a vault file, detached in the end.
+struct SmallDisk(PathBuf);
+
+impl SmallDisk {
+    fn new(home: &Home) -> Self {
+        let image = home.dir.join("small.dmg").display().to_string();
+        let folder = home.dir.join("small");
+        let at = folder.display().to_string();
+        let create = ["create", "-size", "60m", "-fs", "APFS", "-volname", "small"];
+        printed("/usr/bin/hdiutil", &[&create[..], &[&image]].concat());
+        printed(
+            "/usr/bin/hdiutil",
+            &["attach", "-nobrowse", "-mountpoint", &at, &image],
+        );
+        let disk = Self(folder);
+        assert!(printed("/sbin/mount", &[]).contains(&format!(" on {at} (apfs")));
+        disk
+    }
+
+    /// Leaves less than 1 MiB.
+    fn fill(&self) {
+        let mut filler = File::create(self.0.join("filler")).unwrap();
+        while filler
+            .write_all(&content(1 << 20, 5))
+            .and_then(|()| filler.sync_all())
+            .is_ok()
+        {}
+    }
+}
+
+impl Drop for SmallDisk {
+    fn drop(&mut self) {
+        let at = self.0.display().to_string();
+        printed("/usr/bin/hdiutil", &["detach", "-force", &at]);
+    }
+}
+
+#[test]
+#[ignore = "mounts a real volume, with its vault file on a disk that is full"]
+fn the_owner_is_told_when_the_vault_file_could_not_be_written() {
+    let home = Home::new("full");
+    let disk = SmallDisk::new(&home);
+    let file = disk.0.join("a.rsv").display().to_string();
+    let create = [
+        "create",
+        "a",
+        "--size",
+        "32M",
+        "--quick",
+        "--password-stdin",
+    ];
+    home.ok(&[&create[..], &["--path", &file]].concat());
+    home.on("a");
+    home.off("a");
+    disk.fill();
+
+    // The file is sparse, so what was never written has no room now.
+    home.on("a");
+    let written = File::create(home.folder("a").join("x"))
+        .and_then(|mut file| file.write_all(&content(12 << 20, 6)));
+    println!("the program that wrote was told: {written:?}");
+    let told = home.fails(&["off", "a"]);
+    assert!(told.contains("a is off, but not everything"), "{told}");
+    assert!(told.contains("last changes may be lost"), "{told}");
+    home.assert_nothing_left_but(&disk.0);
+}
+
 #[test]
 #[ignore = "mounts a real volume"]
 fn a_vault_in_use_stays_on() {
@@ -383,7 +458,8 @@ fn a_killed_server_is_cleaned_up_after() {
     // As after a logout, which ends the guard too. The next `on` cleans up by itself.
     kill_server(&home, true);
     assert!(!home.is_on("a"));
-    home.on("a");
+    let said = home.ok(&["on", "a", "--password-stdin"]);
+    assert!(said.contains("ended before it was done"), "{said}");
     assert!(fs::read(&file).unwrap() == saved);
     home.off("a");
     home.assert_nothing_left();

@@ -364,7 +364,8 @@ then saved. Only a vault that was never written to is formatted. Anything else t
 error and stays as it is.
 
 `off` unmounts the volume, and the process closes the vault when it sees that. It also does so when somebody takes the
-volume away by force, and leaves a note then, which the next `off` or `on` says. If the vault file was replaced while the
+volume away by force, and leaves a note then, which the next `off` or `on` says. It leaves one too if the vault
+file did not take a write or the last flush. If the vault file was replaced while the
 vault was on, the process saves the open one in `~/vvault` under a new name, and `off` fails with that name. Each opening has
 a folder in `~/Library/Application Support/vvault/on.noindex`, locked while its
 process lives. By that lock `status` knows what is on, and `off` and the next `on` know what a crash left behind.

@@ -91,6 +91,8 @@ pub struct GuardedDisk<D> {
     withheld: BTreeSet<u64>,
     /// Somebody wrote to the volume before its owner had it.
     disturbed: bool,
+    /// The first error of the vault file itself while it was written.
+    failed: Option<io::Error>,
 }
 
 fn refused(why: impl Into<String>) -> io::Error {
@@ -136,7 +138,25 @@ impl<D: BlockDevice> GuardedDisk<D> {
             needed,
             withheld: BTreeSet::new(),
             disturbed: false,
+            failed: None,
         })
+    }
+
+    /// The last flush. Also fails if the vault file did not take something earlier: macOS writes much of what programs
+    /// save only after they were told that it is done, and the system reports a failed flush only once.
+    pub fn close(&mut self) -> io::Result<()> {
+        let flushed = self.flush();
+        self.failed.take().map_or(flushed, Err)
+    }
+
+    /// Keeps the first error of the vault file for [`Self::close`].
+    fn remember<T>(&mut self, done: io::Result<T>) -> io::Result<T> {
+        if let Err(e) = &done
+            && self.failed.is_none()
+        {
+            self.failed = Some(io::Error::new(e.kind(), e.to_string()));
+        }
+        done
     }
 
     /// What `prepared` waits for. None when the volume can be mounted as it is.
@@ -380,11 +400,13 @@ impl<D: BlockDevice> BlockDevice for GuardedDisk<D> {
             return self.prepare(lba, buf);
         }
         self.check_write(lba, buf)?;
-        self.disk.write_blocks(lba, buf)
+        let written = self.disk.write_blocks(lba, buf);
+        self.remember(written)
     }
 
     fn flush(&mut self) -> io::Result<()> {
-        self.disk.flush()
+        let flushed = self.disk.flush();
+        self.remember(flushed)
     }
 }
 
@@ -634,6 +656,70 @@ mod tests {
         assert_eq!(asked.load(Ordering::SeqCst), 1);
         disk.confirm();
         write(&mut disk, FILE, 3).unwrap();
+    }
+
+    /// Fails once at what it is told to.
+    struct FailingDisk {
+        disk: MemoryDisk,
+        write: bool,
+        flush: bool,
+    }
+
+    impl BlockDevice for FailingDisk {
+        fn block_count(&self) -> u64 {
+            self.disk.block_count()
+        }
+
+        fn read_blocks(&mut self, lba: u64, buf: &mut [u8]) -> io::Result<()> {
+            self.disk.read_blocks(lba, buf)
+        }
+
+        fn write_blocks(&mut self, lba: u64, buf: &[u8]) -> io::Result<()> {
+            match std::mem::take(&mut self.write) {
+                true => Err(ErrorKind::StorageFull.into()),
+                false => self.disk.write_blocks(lba, buf),
+            }
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            match std::mem::take(&mut self.flush) {
+                true => Err(ErrorKind::StorageFull.into()),
+                false => Ok(()),
+            }
+        }
+    }
+
+    #[test]
+    fn closing_tells_every_error_of_the_vault_file_and_no_refusal() {
+        for (write, flush, flush_before) in [
+            (false, false, true),
+            (true, false, false),
+            (false, true, false),
+            (false, true, true),
+        ] {
+            let disk = FailingDisk {
+                disk: MemoryDisk(exfat_bytes(0)),
+                write,
+                flush,
+            };
+            let mut disk = GuardedDisk::new(disk, false).unwrap();
+            disk.owned(Box::new(|| ())).unwrap();
+            disk.show_files().unwrap();
+            let written = disk.write_blocks(FILE, &[1; BLOCK_SIZE]);
+            assert_eq!(written.is_err(), write);
+            if flush_before {
+                assert_eq!(disk.flush().is_err(), flush);
+            }
+            disk.take_away();
+            // Of a program that goes on after a forced unmount.
+            assert!(disk.write_blocks(FILE, &[2; BLOCK_SIZE]).is_err());
+            let closed = disk.close().map_err(|e| e.kind());
+            let expected = match write || flush {
+                true => Err(ErrorKind::StorageFull),
+                false => Ok(()),
+            };
+            assert_eq!(closed, expected);
+        }
     }
 
     #[test]

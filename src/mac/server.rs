@@ -8,7 +8,7 @@ use std::fs::{self, File, TryLockError};
 use std::io::{self, Read, Write};
 use std::os::fd::AsFd;
 use std::os::unix::fs::PermissionsExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -441,35 +441,63 @@ impl ServedDisk {
         .or_else(|e| {
             self.log.line(format_args!("unmounting by force: {e}"));
             // Every write was flushed to this process, so force loses nothing.
-            run(UMOUNT, &["-f", text(&nfs)?]).map(drop)
+            match run(UMOUNT, &["-f", text(&nfs)?]) {
+                Err(e) if is_mounted()? => Err(e),
+                _ => Ok(()),
+            }
         });
         let deadline = SystemTime::now() + RETRY_FOR;
         while !self.session.is_finished() && SystemTime::now() < deadline {
             thread::sleep(LOOK_AGAIN);
         }
         let flushed = match self.disk.get() {
-            Some(disk) => lock(disk).flush(),
+            Some(disk) => lock(disk).device().close(),
             None => Ok(()),
         };
         // With the last reference go the keys. A session that hangs keeps one until this process ends, which is next.
         drop(self.disk);
-        let noted = was_on.map_or(Ok(()), |(file, taken_away)| {
-            leave_note(&self.run, &file, taken_away)
+        let removed = run_folder::all().and_then(|all| {
+            let note = was_on.and_then(|(file, taken_away)| {
+                // Only has `off` wait for longer, and a full disk can refuse it.
+                if let Err(e) = self.run.set(Mark::Saving) {
+                    self.log.line(format_args!("cannot mark the saving: {e}"));
+                }
+                let kept = keep_file(&self.run.vault, &file);
+                note_about(taken_away, &unmounted, &flushed, kept)
+            });
+            leave(&self.run, &all, note.as_deref())
         });
-        unmounted
-            .and(flushed)
-            .and(noted)
-            .and(retry(|| self.run.remove()))
+        unmounted.and(flushed).and(removed)
     }
 }
 
-/// Before the run folder goes, as `off` waits for that and then looks for the note.
-fn leave_note(run: &RunFolder, file: &ServedFile, taken_away: bool) -> io::Result<()> {
-    run.set(Mark::Saving)?;
-    let lost = file.keep(
-        &run.vault,
-        &default_folder().map_err(|e| io::Error::other(e.message))?,
-    );
+/// What to tell the owner about the vault file, if something else is in its place.
+fn keep_file(vault: &str, file: &ServedFile) -> Option<String> {
+    match default_folder() {
+        Ok(folder) => file.keep(vault, &folder),
+        Err(e) => Some(format!(
+            "it is not known whether the vault file is still in its place: {}",
+            e.message
+        )),
+    }
+}
+
+/// Leaves the note and then takes the run folder away, as `off` waits for that and then looks for the note. Without the
+/// note the folder stays, by which `off` and `on` know that something went wrong.
+fn leave(run: &RunFolder, all: &Path, note: Option<&str>) -> io::Result<()> {
+    if let Some(note) = note {
+        closing_note::leave(all, &run.vault, note)?;
+    }
+    retry(|| run.remove())
+}
+
+/// What the owner has to know about how the vault was closed. `None` if all is well.
+fn note_about(
+    taken_away: bool,
+    unmounted: &io::Result<()>,
+    flushed: &io::Result<()>,
+    kept: Option<String>,
+) -> Option<String> {
     let mut notes = Vec::new();
     if taken_away {
         notes.push(
@@ -478,15 +506,24 @@ fn leave_note(run: &RunFolder, file: &ServedFile, taken_away: bool) -> io::Resul
                 .to_owned(),
         );
     }
-    notes.extend(lost);
-    if notes.is_empty() {
-        return Ok(());
+    if let Err(e) = flushed {
+        notes.push(format!(
+            "not everything could be written to the vault file ({e}), so your last changes may be lost; check that the \
+             disk with the file is connected and has free space, and then look at what you changed last"
+        ));
     }
-    closing_note::leave(&run_folder::all()?, &run.vault, &notes.join("; "))
+    if let Err(e) = unmounted {
+        notes.push(format!(
+            "macOS did not let go of its disk ({e}); restart the Mac if the vault does not turn on again"
+        ));
+    }
+    notes.extend(kept);
+    (!notes.is_empty()).then(|| notes.join("; "))
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::server_client::say_note_in;
     use super::*;
 
     #[test]
@@ -496,5 +533,42 @@ mod tests {
         assert_eq!(input, b"pass\nword");
         assert!(read_line(&mut &b"no end"[..]).is_err());
         assert!(read_line(&mut &vec![b'x'; LONGEST_REQUEST + 1][..]).is_err());
+    }
+
+    #[test]
+    fn off_tells_that_the_last_flush_failed() {
+        let all = std::env::temp_dir().join(format!("vvault-flush-{}", std::process::id()));
+        fs::create_dir(&all).unwrap();
+        let full = || Err(io::Error::from(io::ErrorKind::StorageFull));
+        for (taken_away, unmounted, flushed) in [
+            (false, Ok(()), full()),
+            (true, Ok(()), full()),
+            (false, full(), Ok(())),
+        ] {
+            let (run, _lock) = run_folder::tests::served("flush");
+            let note = note_about(taken_away, &unmounted, &flushed, None);
+            leave(&run, &all, note.as_deref()).unwrap();
+            assert!(!run.exists());
+            let told = say_note_in(&all, "flush").unwrap_err().message;
+            assert!(told.starts_with("flush is off, but "), "{told}");
+            assert_eq!(told.contains("Vault took its volume away"), taken_away);
+            assert_eq!(told.contains("last changes may be lost"), flushed.is_err());
+            assert_eq!(told.contains("restart the Mac"), unmounted.is_err());
+            assert!(told.contains(&full().unwrap_err().to_string()), "{told}");
+            say_note_in(&all, "flush").unwrap();
+        }
+        assert_eq!(note_about(false, &Ok(()), &Ok(()), None), None);
+        fs::remove_dir(&all).unwrap();
+    }
+
+    #[test]
+    fn a_note_that_cannot_be_written_leaves_the_run_folder_as_after_a_crash() {
+        let (run, lock) = run_folder::tests::served("no-note");
+        let missing = std::env::temp_dir().join("vvault-no-such-folder");
+        assert!(leave(&run, &missing, Some("look")).is_err());
+        drop(lock);
+        assert!(run.has_died().unwrap());
+        leave(&run, &missing, None).unwrap();
+        assert!(!run.exists());
     }
 }
