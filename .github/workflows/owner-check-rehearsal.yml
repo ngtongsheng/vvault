@@ -96,13 +96,16 @@ jobs:
           $env:APPDATA, $env:USERPROFILE = $saved
           if ($out[-1] -notlike 'FAIL vault-on*') { throw "expected the vault-on stop, got: $($out[-1])" }
 
+      # As on the PC: the scripts of the pinned commit and the downloaded, pinned builds.
       - name: The whole check
         timeout-minutes: 45
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $hub = "$env:RUNNER_TEMP\hub\a\b\c\d\e"
-          powershell -NoProfile -ExecutionPolicy Bypass -File "$hub\pc-check.ps1" -Rehearse -Source $PWD -FixedMsi (Get-ChildItem target\wix\*.msi)[0].FullName
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$hub\pc-check.ps1" -SelfTest
+          if ($LASTEXITCODE -ne 0) { throw 'self test failed' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$hub\pc-check.ps1" -Rehearse
           $code = $LASTEXITCODE
           $version = (Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\* | Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'vvault' }).DisplayVersion
           "after: vvault $version, service $((Get-Service vvault).Status), test accounts $(@(Get-LocalUser vvrt-* -ErrorAction SilentlyContinue).Count)"
