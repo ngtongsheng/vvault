@@ -207,3 +207,6 @@ These rest on how Windows is said to treat such volumes, and need a run on a PC 
 `bash scripts/build-mac.sh`, then `sudo /bin/bash scripts/mac/attack-account.sh` in a terminal of its own, then any
 script in `scripts/mac/redteam/`. `03` kills the server of its own vault once. All end with 0; `06` shows only that force
 gives the other account nothing.
+
+Keep server kills few between two starts of the Mac: after about 200, on 2026-12-25, `diskarbitrationd` hung and disk
+images no longer attached until a restart.

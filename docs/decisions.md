@@ -66,7 +66,8 @@ the clean refusal of an NTFS vault stay.
 boundaries and returns `Error::last_os_error()` on failure. Key material lives in boxed slots at stable addresses
 (`Locked<T>`), each page-aligned and page-sized (`#[repr(align(4096))]`) so its guard never shares a page with another
 key or heap object: `MasterKey` locks the 64 key bytes, `SectorCipher` locks the expanded `Xts128<Aes256>` schedules.
-Lock failure returns `VaultError::Lock` from `create` and `unlock`, never an unlocked fallback. Drop order is explicit:
+Lock failure returns `VaultError::Lock` from `create` and `unlock`, never an unlocked fallback. The slots are 4096 bytes
+on Windows only; elsewhere they are 16384, the page size of Apple silicon (2026-12-26, for the Mac). Drop order is explicit:
 `Locked::drop` sets the value to `None` in place first (`Zeroizing` bytes, or the zeroize-on-drop AES schedule), then
 the guard unlocks the still-mapped pages, then the slot frees. No key bytes are copied to unlocked heap after locking.
 
@@ -338,7 +339,8 @@ Windows Server 2025 (build 26100.34034), not on a Windows 11 PC, which is still 
   existing case RT-08 found it. The mark is now taken back like the two settings, after a crash too, and before any vault
   turns on.
 
-**Results** (`scripts/redteam/cases/RT-16-*.ps1`, eight passes on four hosted machines)
+**Results** (`scripts/redteam/cases/RT-16-*.ps1`, eight passes on four hosted machines; by the end of the work, with the same
+scripts, 14 passes on 7 machines)
 - 25 attacks each by another member and by an outsider: all access denied. Without the protection 19 of 19 path attacks
   worked. The disk itself still opens without data access, so its existence and size show.
 - Race while a vault turns on: 0 of 280 rounds opened or planted a file, the attacker found the volume in all of them.
@@ -421,3 +423,31 @@ Vault asked `mount` and read its text. Another account can mount a disk at a fol
 there already, so `vvault-mount-guard mounts` prints the fields with a NUL after each.
 
 Rejected: a crate for one call. `statfs` alone, as it waits for a mount that does not answer.
+
+## 2026-12-27 · the spike is removed
+The spike for shared vaults, the folder that the entry "shared vaults: verdict and design" names, is deleted with its
+temporary Windows workflow; the product holds its code. It is in git history, last at commit c7a2a53. What only its
+notes said, and may be needed again:
+
+**Windows**
+- Why an access list alone fails: Windows checks a volume's list for paths only if the device has the flag
+  `FILE_DEVICE_SECURE_OPEN`. `volmgr.sys` sets it for a removable or portable volume when `HotplugSecurityDescriptor`
+  exists, and reads both when the volume starts (from reading the driver; the runs agree).
+- Do not take the disk offline with `diskpart`: the Virtual Disk Service sometimes deleted the volume's registry key,
+  in 7 and 9 of 40 restarts, and the volume came back as an ordinary one.
+- A test on a virtual disk (VHD) misleads: the filter `FsDepends` puts the file's own list on the volume and sets the
+  same flag, so the list alone seems to work.
+- Do not create the volume's registry key by hand while the disk is offline: the volume then did not appear.
+
+**Mac**
+- Do not `umount` the NFS mount from outside while its server lives: it hung for minutes. The server unmounts itself.
+- The guard must outlive its server. When it ended with it, another account mounted the disk that was left.
+- The server must never wait without limit for `mount` during a write, as `mount` waits for that write.
+- `diskutil image attach` keeps what it read, so what the device shows has to be compared, not assumed.
+- `fsync` returned before the data reached the server until both mounts were `sync`.
+- `open <folder>` showed no Finder window for the top folder of a volume mounted at a temp folder, with or without the
+  protection; folders inside it opened. A folder outside the temp folder was not tried.
+- With the spike, on an M1: `on` 1.1 to 1.35 s, `off` 0.15 to 0.3 s, 75 to 89 MB/s written with `fsync`, 423 to
+  486 MB/s read, perhaps from the cache of the vault file. An ordinary image: about 1 GB/s written, 2 GB/s read.
+- Time stamps: Windows' times show the same on the Mac. A Mac at UTC+8 stored its own with an offset of -8 h, which is
+  the same moment; that Windows shows those right has not been looked at.

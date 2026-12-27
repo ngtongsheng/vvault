@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 714" role="img" aria-labelledby="f11-title f11-desc" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14">
+<title id="f11-title">A vault on a Mac</title>
+<desc id="f11-desc">vvault or the window starts one process per vault, vvault serve, and passes it the password through a pipe. That process holds the keys, reads ciphertext from the vault file and serves the unlocked disk as one file, disk.img, to the NFS client of macOS over a private Unix socket. macOS attaches it as a disk and mounts its exFAT volume in the mount folder, whose parent folder only the owner can open. vvault-mount-guard asks Disk Arbitration for that one mount and refuses all other mounts and unmounts. Boundaries: the closed folder, the guard, and the vault file.</desc>
+<defs><marker id="f11-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1f2328"/></marker><marker id="f11-acc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#0a58ad"/></marker><marker id="f11-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#b42318"/></marker></defs>
+<rect x="1" y="1" width="958" height="712" rx="14" fill="#ffffff" stroke="#c9d1d9" stroke-width="2"/>
+<text x="30" y="42" text-anchor="start" fill="#1f2328" font-weight="700" font-size="20">On a Mac</text>
+<rect x="660" y="31" width="14" height="14" rx="3" fill="#e6f0fb" stroke="#0a58ad" stroke-width="1.5"/>
+<text x="682" y="42" text-anchor="start" fill="#1f2328">ciphertext or key</text>
+<rect x="828" y="31" width="14" height="14" rx="3" fill="#fdecea" stroke="#b42318" stroke-width="1.5"/>
+<text x="850" y="42" text-anchor="start" fill="#1f2328">plaintext</text>
+<rect x="30" y="80" width="220" height="62" rx="8" fill="#ffffff" stroke="#57606a" stroke-width="1.5"/>
+<text x="140" y="107" text-anchor="middle" fill="#1f2328">vvault or the window</text>
+<text x="140" y="125" text-anchor="middle" fill="#1f2328">on, off, status</text>
+<rect x="370" y="80" width="240" height="80" rx="8" fill="#e6f0fb" stroke="#0a58ad" stroke-width="2"/>
+<text x="490" y="107" text-anchor="middle" font-weight="700" fill="#1f2328">vvault serve</text>
+<text x="490" y="125" text-anchor="middle" fill="#1f2328">one process per vault,</text>
+<text x="490" y="143" text-anchor="middle" fill="#1f2328">keys in locked RAM</text>
+<polyline points="250,111 370,111" fill="none" stroke="#1f2328" stroke-width="2" marker-end="url(#f11-ink)"/>
+<text x="310" y="101" text-anchor="middle" fill="#1f2328">password,</text>
+<text x="310" y="131" text-anchor="middle" fill="#1f2328">a pipe</text>
+<rect x="370" y="250" width="240" height="62" rx="8" fill="#fdecea" stroke="#b42318" stroke-width="2"/>
+<text x="490" y="277" text-anchor="middle" fill="#1f2328">disk.img</text>
+<text x="490" y="295" text-anchor="middle" fill="#1f2328">the unlocked disk</text>
+<polyline points="490,160 490,250" fill="none" stroke="#b42318" stroke-width="2" marker-end="url(#f11-warn)"/>
+<text x="502" y="210" text-anchor="start" fill="#1f2328">decrypts</text>
+<rect x="720" y="250" width="210" height="62" rx="8" fill="#ffffff" stroke="#57606a" stroke-width="1.5"/>
+<text x="825" y="277" text-anchor="middle" fill="#1f2328">macOS NFS client</text>
+<text x="825" y="295" text-anchor="middle" fill="#1f2328">and a disk of macOS</text>
+<polyline points="610,281 720,281" fill="none" stroke="#b42318" stroke-width="2" marker-end="url(#f11-warn)"/>
+<text x="665" y="233" text-anchor="middle" fill="#1f2328">private</text>
+<text x="665" y="251" text-anchor="middle" fill="#1f2328">Unix socket</text>
+<rect x="720" y="400" width="210" height="80" rx="8" fill="#fdecea" stroke="#b42318" stroke-width="2"/>
+<text x="825" y="427" text-anchor="middle" fill="#1f2328">exFAT volume</text>
+<text x="825" y="445" text-anchor="middle" fill="#1f2328">in the mount folder,</text>
+<text x="825" y="463" text-anchor="middle" fill="#1f2328">folder above it 0700</text>
+<polyline points="825,312 825,400" fill="none" stroke="#b42318" stroke-width="2" marker-end="url(#f11-warn)"/>
+<rect x="890" y="388" width="32" height="22" rx="11" fill="#b42318"/>
+<text x="906" y="404" text-anchor="middle" fill="#ffffff" font-weight="700">B1</text>
+<rect x="30" y="400" width="220" height="62" rx="8" fill="#fdecea" stroke="#b42318" stroke-width="2"/>
+<text x="140" y="436" text-anchor="middle" fill="#1f2328">Finder and your apps</text>
+<polyline points="720,440 250,440" fill="none" stroke="#b42318" stroke-width="2" marker-end="url(#f11-warn)"/>
+<text x="485" y="430" text-anchor="middle" fill="#1f2328">files</text>
+<rect x="370" y="500" width="240" height="80" rx="8" fill="#ffffff" stroke="#57606a" stroke-width="1.5"/>
+<text x="490" y="527" text-anchor="middle" font-weight="700" fill="#1f2328">vvault-mount-guard</text>
+<text x="490" y="545" text-anchor="middle" fill="#1f2328">mounts once, refuses</text>
+<text x="490" y="563" text-anchor="middle" fill="#1f2328">all other mounts</text>
+<polyline points="610,540 720,540" fill="none" stroke="#1f2328" stroke-width="2" marker-end="url(#f11-ink)"/>
+<text x="665" y="530" text-anchor="middle" fill="#1f2328">asks first</text>
+<rect x="720" y="510" width="210" height="62" rx="8" fill="#ffffff" stroke="#57606a" stroke-width="1.5"/>
+<text x="825" y="537" text-anchor="middle" fill="#1f2328">Disk Arbitration</text>
+<text x="825" y="555" text-anchor="middle" fill="#1f2328">of macOS</text>
+<polyline points="825,510 825,480" fill="none" stroke="#1f2328" stroke-width="2" marker-end="url(#f11-ink)"/>
+<rect x="592" y="488" width="32" height="22" rx="11" fill="#b42318"/>
+<text x="608" y="504" text-anchor="middle" fill="#ffffff" font-weight="700">B2</text>
+<path d="M70 210v52a70 12 0 0 0 140 0v-52" fill="#e6f0fb" stroke="#0a58ad" stroke-width="2"/><ellipse cx="140" cy="210" rx="70" ry="12" fill="#e6f0fb" stroke="#0a58ad" stroke-width="2"/>
+<text x="140" y="245" text-anchor="middle" fill="#1f2328">vault file</text>
+<text x="140" y="263" text-anchor="middle" fill="#1f2328">.rsv</text>
+<rect x="60" y="190" width="32" height="22" rx="11" fill="#b42318"/>
+<text x="76" y="206" text-anchor="middle" fill="#ffffff" font-weight="700">B3</text>
+<polyline points="210,230 340,230 340,150 370,150" fill="none" stroke="#0a58ad" stroke-width="2" marker-end="url(#f11-acc)"/>
+<text x="235" y="222" text-anchor="start" fill="#1f2328">ciphertext</text>
+<text x="30" y="626" text-anchor="start" fill="#1f2328">B1: only you can get into the folder above the volume.</text>
+<text x="30" y="648" text-anchor="start" fill="#1f2328">B2: another account at the screen may ask for mounts, unmounts and erases.</text>
+<text x="30" y="670" text-anchor="start" fill="#1f2328">B3: whoever can read or write the vault file.</text>
+<text x="30" y="692" text-anchor="start" fill="#1f2328">Until the volume is yours alone, the files on disk.img read as zeros.</text>
+</svg>

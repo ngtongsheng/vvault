@@ -1,8 +1,9 @@
 # How Vault works
 
-Vault keeps private files in one encrypted file on Windows. While the vault is on, the file shows up as an ordinary
-folder or drive that any program can use. While it is off, there is only the file. This article covers why the folder
-comes from a loopback iSCSI disk, how the keys are derived, where the trust boundaries sit, what `on` and `off` do,
+Vault keeps private files in one encrypted file on Windows and Mac. While the vault is on, the file shows up as an
+ordinary folder (or, on Windows, a drive) that any program can use. While it is off, there is only the file. Most of this
+article is about Windows, where Vault started; [a shared vault](#a-shared-vault-on-windows) and [the Mac](#on-a-mac) have
+their own sections. It covers why the folder comes from a loopback iSCSI disk, how the keys are derived, where the trust boundaries sit, what `on` and `off` do,
 and what an attacker-style review found in our own code.
 
 It describes Vault, a beta that no outside human has reviewed. [SECURITY.md](../SECURITY.md) has the short
@@ -74,9 +75,11 @@ and every folder above it are opened without following junctions and held withou
 ## The Vault window
 
 `vvault-gui.exe` is a second binary of the same crate, built with egui and eframe and drawn with wgpu. The MSI installs
-it with a Start menu shortcut "Vault", which is also the window title; the zip holds the CLI only.
+it with a Start menu shortcut "Vault", which is also the window title; the Windows zip holds the CLI only. On a Mac the
+window is the program of `Vault.app`, with the command and the mount guard next to it (`scripts/build-mac.sh`).
 
-The window and the CLI are two front ends over one set of operations in `src/ops/` (status, create, on, off, delete),
+The window and the CLI are two front ends over one set of operations in `src/ops/` (status, create, add, on, off,
+delete),
 which print and prompt for nothing. The window does not run the CLI, so no password crosses a pipe between two user
 processes; it reaches the service over the same named pipe, after the same server check. Operations run on a worker
 thread, and writing a new vault file on a thread of its own, so the window stays responsive. It will not close while a
@@ -108,7 +111,8 @@ A vault is one preallocated file in three parts. The full layout is in [format.m
   primary. `vvault on` then prints a warning (not with `--json`), and the Vault window shows it in red.
 
 The factor byte is reserved for a keyfile or FIDO2 factor; today only 0, password only, is accepted. The filesystem
-and adapter tags let a future macOS build refuse a Windows vault cleanly. `create` fills the data area with
+and adapter tags say which kind a vault is: NTFS for Windows only, or exFAT for any system. So a Mac refuses an NTFS
+vault cleanly, and older releases refuse a shared one without touching it. `create` fills the data area with
 encrypted zeros, so used and unused sectors look alike (`--quick` skips this), and writes both headers last, so an
 interrupted fill never leaves a file that unlocks.
 
@@ -133,7 +137,8 @@ password (magic, version, tags) run first with their own errors. The Argon2id co
 authenticated, so unlock first bounds them: at most 256 MiB, 3 passes and
 4 lanes, which is what every release has written. The service runs one key derivation at a time.
 
-The master key and the expanded AES schedules sit in page-aligned slots locked into RAM, so they are not paged out. Hibernation still writes all of memory to disk.
+The master key and the expanded AES schedules sit in page-aligned slots (4096 bytes on Windows, 16384 elsewhere) locked
+into RAM, so they are not paged out. Hibernation still writes all of memory to disk.
 On drop they are zeroised in place, then unlocked. If locking fails, unlock fails.
 
 XTS gives confidentiality, not integrity: someone who can write the vault file can corrupt or roll back a sector
@@ -359,6 +364,11 @@ other accounts out:
   taken away, writes are refused. A write that a mounted volume never makes, such as the first one of an erase, ends all
   writing.
 
+![On a Mac: vvault starts one server process per vault, which serves the unlocked disk over a private socket to macOS, while a mount guard refuses every other mount.](architecture/11-mac.svg)
+
+*One process per vault holds the keys; a closed folder, a mount guard and a disk that shows zeros until it is safe keep
+other accounts out.*
+
 A new vault is formatted and a volume that was not closed properly is repaired in memory first; the result is checked and
 then saved. Only a vault that was never written to is formatted. Anything else that is not one readable exFAT volume is an
 error and stays as it is.
@@ -374,11 +384,13 @@ What is mounted where comes from the mount table, which the guard program prints
 of `mount` can be forged by the name of a folder. The programs next to `vvault` are run only if no other account but an
 administrator can change them or a folder above them (`helper.rs`).
 
-`scripts/mac/privacy.sh` attacks an open vault from a second account and, for comparison, an ordinary disk image.
+`scripts/mac/privacy.sh` attacks an open vault from a second account and, for comparison, an ordinary disk image. What
+that showed, and what it did not, is in [SECURITY.md](../SECURITY.md#shared-vaults) and [redteam-mac.md](redteam-mac.md).
 
 ## Limits
 
-Vault does not protect against an administrator, SYSTEM, or malware running as the user while a vault is on. It
+Vault does not protect against an administrator, SYSTEM or root, or malware running as the user while a vault is on. A
+shared vault is exFAT, which has no journal, so a crash can damage it more easily; backups are the user's job. It
 does not detect tampering with the data area. It does not hide that a file is a vault: the header starts with a
 fixed magic, and the file size is the vault size. Anything Windows records outside the vault (recent files,
 thumbnails, the search index, hibernation) can leak names and content. [SECURITY.md](../SECURITY.md) lists these and

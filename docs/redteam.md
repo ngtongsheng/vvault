@@ -2,6 +2,8 @@
 
 Attacker-style review of Vault, written from the code and `docs/agents.md`. Each finding records its status: fixed, or accepted with a debt row.
 
+File paths are those of the time of the review: what only Windows uses is now in `src/windows/`. The review of the Mac and of shared vaults is in [redteam-mac.md](redteam-mac.md).
+
 ## Threat model
 
 ### Product

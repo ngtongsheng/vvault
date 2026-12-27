@@ -4,13 +4,13 @@
 
 # Vault
 
-**Password-locked vault files for Windows: a normal folder or drive while on, only an opaque file while off.**
+**Password-locked vault files for Windows and Mac: a normal folder while on, only an opaque file while off.**
 
 [![Latest release](https://img.shields.io/github/v/release/ngtongsheng/vvault)](https://github.com/ngtongsheng/vvault/releases/latest)
 [![CI](https://github.com/ngtongsheng/vvault/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ngtongsheng/vvault/actions/workflows/ci.yml)
 [![Licence: MIT OR Apache-2.0](https://img.shields.io/badge/licence-MIT%20OR%20Apache--2.0-blue)](#licence)
 
-[**Download for Windows 11 (x64)**](https://github.com/ngtongsheng/vvault/releases/latest)
+[**Download for Windows 11 (x64) or macOS 27 (Apple silicon)**](https://github.com/ngtongsheng/vvault/releases/latest)
 
 </div>
 
@@ -22,18 +22,26 @@
 
 ## Install
 
+**Windows**
+
 1. Download `vvault-<version>-x86_64.msi` from the [latest release](https://github.com/ngtongsheng/vvault/releases/latest).
 2. The MSI is not code-signed, so Windows SmartScreen warns: [check the file](docs/install.md#verify-the-download) first.
 3. Run it and approve the administrator prompt.
 4. Open "Vault" from the Start menu, or open a new terminal and run `vvault`.
 
+**Mac**
+
+1. Download `vvault-<version>-aarch64-macos.zip` from the same release and [check it](docs/install.md#download-and-check-on-a-mac).
+2. Unpack it and move `Vault.app` to Applications.
+3. The app is not notarised, so macOS stops it the first time: [open it](docs/install.md#open-the-app-the-first-time) once by hand.
+
 This tool was called rsvault up to v0.3.1. The new installer replaces it and your vault files open as before; to keep your vault list, copy `%APPDATA%\rsvault\vaults.toml` to `%APPDATA%\vvault\`.
 
-The [install guide](docs/install.md) covers requirements, update and uninstall, the zip, winget (not available yet), other accounts, building from source and problems.
+The [install guide](docs/install.md) covers requirements, the `vvault` command on a Mac, update and uninstall, the zip, winget (not available yet), other accounts, building from source and problems.
 
 ## Quick start
 
-Create a vault. The password was piped in here; without `--password-stdin`, Vault asks for it.
+These examples are from Windows; a Mac has the same commands. Create a vault. The password was piped in here; without `--password-stdin`, Vault asks for it.
 
 ```
 > vvault create documents --size 64M --password-stdin
@@ -64,14 +72,17 @@ photos is off
 All the everyday commands:
 
 ```
-vvault create          # name, size (min 8 MiB), folder, password
-vvault on <name>       # unlock and mount; opens Explorer
+vvault create          # name, size (min 8 MiB, shared 32 MiB), folder, password
+vvault add <file>      # put a vault file that is already there on the list
+vvault on <name>       # unlock and mount; opens Explorer or Finder
 vvault status          # name, state, free space, file, mount point
 vvault off <name>      # unmount; only the encrypted file stays
 vvault delete <name>   # asks for the password, then deletes file, folder and registry entry
 ```
 
-Vault names are 1 to 32 characters of `a-z`, `0-9` and inner `-`. Pass `--drive R` to `create` to show the vault as a drive letter instead of a folder, `--path` and `--mount` to choose the file and the mount folder, and `--quick` to skip the random fill (faster, but unused space shows as zeros). Run `vvault <command> --help` for the rest.
+Vault names are 1 to 32 characters of `a-z`, `0-9` and inner `-`. Pass `--drive R` to `create` on Windows to show the vault as a drive letter instead of a folder, `--path` and `--mount` to choose the file and the mount folder, and `--quick` to skip the random fill (faster, but unused space shows as zeros). Run `vvault <command> --help` for the rest.
+
+**Shared vaults:** make one with `create --shared` (every vault made on a Mac is one) and the same file opens on Windows and on a Mac, on one computer at a time.
 
 ![Off: the vault file is opaque bytes, with no folder and no keys in memory. On: the vvault service decrypts it into a normal folder or drive.](docs/architecture/01-off-and-on.svg)
 
@@ -81,19 +92,23 @@ Vault names are 1 to 32 characters of `a-z`, `0-9` and inner `-`. Pass `--drive 
 2. Your password goes through Argon2id to a key that unwraps a random master key (XChaCha20-Poly1305). The data is encrypted with AES-256-XTS.
 3. `vvault on` asks the vvault service (LocalSystem, installed by the MSI) to unlock the file and serve it as an iSCSI disk on 127.0.0.1, protected by a one-time CHAP secret.
 4. Windows' built-in iSCSI initiator connects to it, formats it NTFS the first time, and attaches it as a folder or drive that only you (plus SYSTEM and Administrators) can open.
-5. `vvault off` detaches the volume, stops the server and drops the keys. More in [docs/architecture.md](docs/architecture.md).
+5. `vvault off` detaches the volume, stops the server and drops the keys.
+
+Those steps are for Windows. A Mac has no service: one process per vault serves the disk to macOS itself. More in [docs/architecture.md](docs/architecture.md).
 
 ## Security
 
-- Protects: a stolen or copied vault file cannot be read without the password (a weak one can be guessed), and other non-administrator accounts cannot open a vault you turned on.
+- Protects: a stolen or copied vault file cannot be read without the password (a weak one can be guessed), and other non-administrator accounts cannot read or change the files in a vault you turned on.
 - Does not protect: against an administrator, SYSTEM or malware running as you, or against traces left outside the vault (recent files, thumbnails, swap).
+- Not private in a shared vault: its name, its size, and on a Mac sometimes the names in its first folder. Somebody at the Mac's screen can force it closed.
+- Shared vaults use exFAT, which has no journal: a crash can damage files more easily. Backups are your job.
 - The data area has no tamper detection, and a few local denial-of-service issues are known.
 
 [SECURITY.md](SECURITY.md) lists what is and is not protected, every known limitation and how to report a vulnerability.
 
 ## The Vault window
 
-"Vault" in the Start menu does the everyday tasks without a terminal, on the same vault list as `vvault`. It ships only in the MSI, from v0.2.0. Click "+ New vault" to make one. Click a locked box and enter its password to turn it on; click an on box to turn it off. The [user guide](docs/guide.md) walks through every task, in the window and on the command line.
+"Vault", in the Start menu or in Applications, does the everyday tasks without a terminal, on the same vault list as `vvault`. On Windows it ships only in the MSI, from v0.2.0. Click "+ New vault" to make one. Click a locked box and enter its password to turn it on; click an on box to turn it off. The [user guide](docs/guide.md) walks through every task, in the window and on the command line.
 
 **Closing the window leaves vaults on.** Turn them off first if you want them locked. What the window does not wipe from memory is listed in [SECURITY.md](SECURITY.md#known-limitations).
 

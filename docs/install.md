@@ -2,11 +2,14 @@
 
 The short version is in the [README](../README.md#install). This page has the details.
 
+- **Windows:** [requirements](#requirements), [MSI](#install-with-the-msi), [update and uninstall](#update-and-uninstall), [accounts](#accounts-and-access), [problems](#when-something-goes-wrong)
+- **Mac:** [requirements](#mac-requirements), [download and check](#download-and-check-on-a-mac), [open the app](#open-the-app-the-first-time), [the command](#the-vvault-command-on-a-mac), [update](#update-on-a-mac), [uninstall](#uninstall-on-a-mac)
+
 This tool was called rsvault up to v0.3.1. The new installer replaces it and your vault files open as before; to keep your vault list, copy `%APPDATA%\rsvault\vaults.toml` to `%APPDATA%\vvault\` (create the folder if it is not there).
 
 ## Requirements
 
-Windows 11, x64. Tested on Windows 11 only. Locking and unlocking use the Microsoft iSCSI Initiator service that ships with Windows. Installing needs administrator approval.
+Windows 11, x64. The MSI is tested on Windows 11; what was tested where for shared vaults is in [SECURITY.md](../SECURITY.md#what-was-tested-where). Locking and unlocking use the Microsoft iSCSI Initiator service that ships with Windows. Installing needs administrator approval.
 
 ## Install with the MSI
 
@@ -59,9 +62,86 @@ Neither one has a step that touches your vault files or your vault list. To open
 - **Installed as SYSTEM** (for example by a deployment tool): only the group is granted.
 - **Coming from rsvault:** the group is new, so add other accounts to `vvault Users` again.
 
+## Mac requirements
+
+A Mac with Apple silicon and macOS 27 or later. Older systems are refused. Tested on macOS 27.2.1 on an Apple M1. No administrator password, no service and no kernel extension.
+
+## Download and check on a Mac
+
+Download `vvault-<version>-aarch64-macos.zip` and `SHA256SUMS-macos` from the [Releases page](https://github.com/ngtongsheng/vvault/releases) into the same folder. In Terminal, in that folder:
+
+```bash
+shasum -a 256 -c SHA256SUMS-macos
+```
+
+It must say `OK`. The Mac file is built by hand, so it has no GitHub build attestation.
+
+Unpack the zip (double-click it) and move `Vault.app` to `/Applications`, or to `~/Applications` if only you use it. Never keep it in a shared folder. On a Mac with several accounts:
+
+- **Each account needs its own copy.** An app that belongs to another ordinary account does not turn vaults on. So the copy that one account put in `/Applications` does not work for the next; use each account's own `~/Applications`.
+- **Another administrator of the Mac can replace an app in `/Applications`.**
+
+## Open the app the first time
+
+The app is signed only ad hoc and is not notarised by Apple, so macOS blocks it the first time. If you have checked the file and want to use it:
+
+1. Open `Vault.app`. macOS says it cannot open it. Close that message.
+2. Open System Settings, then Privacy & Security, and scroll down to Security.
+3. Next to the line about Vault, click **Open Anyway** and confirm.
+
+If macOS still blocks the app or the `vvault` command, remove the download mark yourself (use `/Applications` in the path if the app is there):
+
+```bash
+xattr -dr com.apple.quarantine ~/Applications/Vault.app
+```
+
+## The vvault command on a Mac
+
+The command is inside the app. To run it as `vvault`, link it into `~/.local/bin`. With the app in `/Applications`:
+
+```bash
+mkdir -p ~/.local/bin && ln -sf /Applications/Vault.app/Contents/MacOS/vvault ~/.local/bin/vvault
+```
+
+With the app in `~/Applications`:
+
+```bash
+mkdir -p ~/.local/bin && ln -sf ~/Applications/Vault.app/Contents/MacOS/vvault ~/.local/bin/vvault
+```
+
+`~/.local/bin` has to be in your `PATH`. If `vvault` is not found, add it and open a new terminal:
+
+```bash
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zprofile
+```
+
+## Update on a Mac
+
+Turn every vault off and quit Vault. Check the new download as above, then replace `Vault.app` with the new one, in the same place. The link for `vvault` stays. Open the app past macOS's warning again. Your vault files and your vault list are not touched.
+
+## Uninstall on a Mac
+
+Turn every vault off and quit Vault. Move `Vault.app` to the Bin and remove the link:
+
+```bash
+rm ~/.local/bin/vvault
+```
+
+Your vault files stay where they are, usually in `~/vvault`, and so does the list in `~/Library/Application Support/vvault`. Delete the list only if you no longer want it.
+
+## Mac problems
+
+Messages from `on` and `off` are explained in the [user guide](guide.md#messages-and-what-to-do).
+
 ## From source
 
-Windows, Rust stable (pinned by `rust-toolchain.toml`; `mise install` fetches it).
+**Mac:** Apple silicon, macOS 27, the Xcode command line tools (`xcode-select --install`) and Rust stable. This builds `target/mac/Vault.app` and its zip:
+
+```bash
+bash scripts/build-mac.sh
+```
+
+**Windows:** Rust stable (pinned by `rust-toolchain.toml`; `mise install` fetches it).
 
 ```
 cargo build --release     # target\release\vvault.exe and vvault-gui.exe

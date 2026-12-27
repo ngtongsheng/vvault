@@ -1,5 +1,4 @@
-// Attacks on the volume of a shared vault, for the RT-16 cases. C# 5: Windows PowerShell compiles it. From
-// spikes/shared-vault/windows/privacy.ps1.
+// Attacks on the volume of a shared vault, for the RT-16 cases. C# 5: Windows PowerShell compiles it.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
