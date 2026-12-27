@@ -1,4 +1,4 @@
-# Temporary, like the workflow that runs it: starts run-elevated.ps1 and shows its log as it grows. If the log does not
+# Temporary, gone with the owner's check on a real PC: starts run-elevated.ps1 and shows its log as it grows. If the log does not
 # grow for a while, the run hangs: then this saves what the service and Windows are doing, ends the service, and fails.
 # It never waits for the run itself or for a question to Windows without a limit, so that the evidence gets out even if
 # they never end.
@@ -8,7 +8,11 @@ param(
     [Parameter(Mandatory)][string]$Evidence,
     # The longest silence of a run that works is one command as another account, which ends after 4 minutes.
     [int]$QuietMinutes = 6,
-    [int]$TotalMinutes = 28
+    [int]$TotalMinutes = 28,
+    # The build to compare with and to put back; the same as -Msi if not given.
+    [string]$BaselineMsi = '',
+    [string]$HandFolder = '',
+    [int]$HandOwnerPid = 0
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -63,7 +67,11 @@ function Save-Evidence {
     Save-Question 'disks' 60 'Get-Disk | Format-Table Number, FriendlyName, SerialNumber, OperationalStatus, IsOffline, PartitionStyle -AutoSize; Get-Partition | Format-List DiskNumber, PartitionNumber, AccessPaths; Get-Volume | Format-List UniqueId, FileSystemType, HealthStatus, Size; Get-IscsiSession | Format-List'
 }
 
-$run = Start-Process $powershell -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $PSScriptRoot 'run-elevated.ps1')`"", '-BaselineMsi', "`"$Msi`"", '-FixedMsi', "`"$Msi`""
+if (-not $BaselineMsi) { $BaselineMsi = $Msi }
+$arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $PSScriptRoot 'run-elevated.ps1')`"",
+    '-BaselineMsi', "`"$BaselineMsi`"", '-FixedMsi', "`"$Msi`"", '-ServiceLogs', "`"$(Join-Path $Evidence 'service')`"")
+if ($HandFolder) { $arguments += '-HandFolder', "`"$HandFolder`"", '-HandOwnerPid', "$HandOwnerPid" }
+$run = Start-Process $powershell -WindowStyle Hidden -PassThru -ArgumentList $arguments
 # Without this the exit code is not there later.
 [void]$run.Handle
 $shown = 0L
@@ -76,7 +84,11 @@ function Show-Progress {
 }
 $total = [Diagnostics.Stopwatch]::StartNew()
 $quiet = [Diagnostics.Stopwatch]::StartNew()
+$awake = Get-Date
 while (-not $run.WaitForExit(5000)) {
+    # A PC that slept, as one of the steps at it asks, was not silent for that time.
+    if (((Get-Date) - $awake).TotalSeconds -gt 60) { $quiet.Restart() }
+    $awake = Get-Date
     if (Show-Progress) { $quiet.Restart() }
     if ($quiet.Elapsed.TotalMinutes -lt $QuietMinutes -and $total.Elapsed.TotalMinutes -lt $TotalMinutes) { continue }
     Write-Host "HANGS: no progress for $([int]$quiet.Elapsed.TotalSeconds) s, $([int]$total.Elapsed.TotalSeconds) s after the start"

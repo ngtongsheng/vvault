@@ -8,11 +8,17 @@
 #              decisions about an existing install.
 #   -Cleanup   removes what a run that did not finish left: vvrt-* accounts, vvault-redteam-* folders, the test build,
 #              and installs the baseline MSI if there was an install before that run.
+#   -HandFolder    before the cases, installs the fixed build and waits while a person tries it (hand-test.ps1);
+#                  -HandOwnerPid is the program that guides them.
+#   -ServiceLogs   keeps a copy of each build's service log in this folder, as the uninstall removes it.
 param(
     [string]$BaselineMsi = 'target\redteam\baseline.msi',
     [string]$FixedMsi = '',
     [switch]$SelfTest,
-    [switch]$Cleanup
+    [switch]$Cleanup,
+    [string]$HandFolder = '',
+    [int]$HandOwnerPid = 0,
+    [string]$ServiceLogs = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -22,6 +28,7 @@ $RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $CasesDir = Join-Path $PSScriptRoot 'cases'
 . (Join-Path $PSScriptRoot 'existing-install.ps1')
 . (Join-Path $PSScriptRoot 'vault-tests.ps1')
+. (Join-Path $PSScriptRoot 'hand-test.ps1')
 
 function Get-PackageMsi([string]$CargoToml) {
     if ($CargoToml -notmatch '(?m)^version\s*=\s*"([^"]+)"') { throw 'cannot read the package version from Cargo.toml' }
@@ -344,7 +351,13 @@ function Test-RunnerDecisions {
 # ---- machine state -----------------------------------------------------------------------------------------------
 
 function Invoke-Msiexec([string[]]$Arguments) {
-    $proc = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\msiexec.exe') -ArgumentList $Arguments -Wait -PassThru
+    $proc = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\msiexec.exe') -ArgumentList $Arguments -PassThru
+    # Without this the exit code is not there later.
+    [void]$proc.Handle
+    if (-not $proc.WaitForExit(300000)) {
+        $proc.Kill()
+        throw 'msiexec did not end in 5 minutes'
+    }
     return $proc.ExitCode
 }
 
@@ -364,6 +377,7 @@ function Install-Build([string]$Msi, [string]$Label) {
 }
 
 function Uninstall-Build([string]$Msi, [string]$Label) {
+    Save-ServiceLog $Label
     $logFile = Join-Path $env:TEMP "vvault-redteam-$Label-uninstall.log"
     Remove-Item -LiteralPath $logFile -Force -ErrorAction SilentlyContinue
     $exit = Invoke-Msiexec @('/x', ('"' + $Msi + '"'), '/qn', '/l*v', ('"' + $logFile + '"'))
@@ -371,6 +385,15 @@ function Uninstall-Build([string]$Msi, [string]$Label) {
     $script:InstallAttempted = $false
     Wait-InstallGone "$Label build"
     Write-Log "uninstalled $Label build"
+}
+
+function Save-ServiceLog([string]$Label) {
+    if (-not $ServiceLogs) { return }
+    New-Item -ItemType Directory -Force -Path $ServiceLogs | Out-Null
+    foreach ($name in 'service.log.1', 'service.log') {
+        Get-Content -LiteralPath (Join-Path $InstallDir "service\$name") -ErrorAction SilentlyContinue |
+            Add-Content -LiteralPath (Join-Path $ServiceLogs "$Label.log")
+    }
 }
 
 function Wait-InstallGone([string]$Label) {
@@ -583,7 +606,10 @@ function Invoke-Build([string]$Label, [string]$Msi, [object[]]$Cases, [pscredent
     Set-MemberGroup $Members
     $runAs = New-RunAs $WorkRoot
     $results = @()
-    foreach ($case in $Cases) {
+    $order = @($Cases)
+    # Once more after the shared vaults: an NTFS volume has to be as closed as before them.
+    if ($Label -eq 'fixed') { $order += @($Cases | Where-Object { $_.Name -eq 'RT-08' }) }
+    foreach ($case in $order) {
         $rig = @{
             Exe = $Exe; InstallDir = $InstallDir; WorkRoot = $WorkRoot
             Members = @($Members | Select-Object -First $case.Members)
@@ -636,6 +662,7 @@ function Invoke-Run {
             Write-Log "run: removing the installed vvault for the test; $($sids.Count) group member(s) noted"
             Uninstall-Products
         }
+        if ($HandFolder) { $failures += @(Invoke-HandTest $HandFolder $HandOwnerPid $FixedMsi) }
         $letter = Select-FreeDriveLetter (Get-UsedDriveLetters)
         $memberCount = 1
         $outsiderCount = 0

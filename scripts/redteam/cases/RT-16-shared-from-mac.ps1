@@ -33,6 +33,10 @@ foreach (`$line in [IO.File]::ReadAllLines('$hashList')) {
 "@
     $hashes = (Invoke-Owner $compare) -replace '\s+', ' '
     if ($hashes -ne 'SAME SAME SAME SAME') { return "ERROR: files from the Mac: $hashes" }
+    # The Mac was at UTC+8 and stored each time with its own offset: Windows has to show the same moment.
+    $times = (Invoke-Owner "Get-ChildItem -LiteralPath '$mount' -Recurse -File | Where-Object { `$_.Name -notlike '._*' } | ForEach-Object { `$_.LastWriteTimeUtc.ToString('yyyy-MM-ddTHH:mm:ss') }") -split '\s+'
+    Write-Log "RT-16 from the Mac | file times in UTC: $(($times | Sort-Object -Unique) -join ' ')"
+    if ($times.Count -ne 4 -or ($times | Where-Object { $_ -ne '2026-12-26T04:20:17' })) { return "ERROR: times of files from the Mac: $($times -join ' ')" }
     $wrote = Invoke-Owner "foreach (`$folder in '$mount', '$ntfsMount') { [IO.File]::WriteAllText(`"`$folder\written.txt`", 'on Windows') }; 'WROTE'"
     if ($wrote -ne 'WROTE') { return "ERROR: the owner cannot write: $wrote" }
     # Windows can use the shared volume's registry key again for the NTFS volume.
