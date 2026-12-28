@@ -465,8 +465,9 @@ says that there is no such volume. `off` fails if the link stays.
 - If something else is put there between the look and the removal, only an empty folder or a link can go, and only one that
   this user may delete anyway. Nothing is followed and no folder with files is removed.
 - The attack run kills the service with a vault on and turns it on again (`Invoke-CrashTest`).
-- On Windows Server 2025 a file that was saved without a flush less than a second before the kill was gone afterwards, 12
-  of 12 times. Probably Windows still had it in memory; that was not measured.
+- On Windows Server 2025 a file that was saved without a flush less than a second before the kill was gone afterwards, 24
+  of 24 times. Probably Windows still had it in memory; that was not measured. A file saved without a flush 30 s before
+  the kill, and one that was flushed, were there with their content, 12 of 12 times each.
 - Not tested: a power cut, which may leave the same link.
 
 Rejected: removing the link in the service, as SYSTEM would then delete at a path that a user controls.
