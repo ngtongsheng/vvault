@@ -136,16 +136,19 @@ mod tests {
         }
     }
 
-    /// `kind`: `/J` for a junction, which is what a mount point is too, `/D` for a symbolic link.
-    fn link(dir: &TempDir, kind: &str, target: &str) -> PathBuf {
+    /// A junction, which is what a mount point is too.
+    fn junction(dir: &TempDir, target: &str) -> PathBuf {
+        let script = dir.0.join("make-junction.ps1");
+        fs::write(&script, include_str!("make-junction.test.ps1")).unwrap();
         let link = dir.0.join("link");
-        let made = Command::new("cmd")
-            .args(["/C", "mklink", kind])
-            .arg(&link)
+        let made = Command::new("powershell")
+            .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
+            .args([&script, &link])
             .arg(target)
             .output()
             .unwrap();
-        assert!(made.status.success(), "mklink {kind} failed: {made:?}");
+        assert!(made.status.success(), "no junction: {made:?}");
+        assert!(is_link(&link));
         link
     }
 
@@ -156,7 +159,7 @@ mod tests {
     #[test]
     fn a_link_to_a_volume_that_is_gone_makes_way_for_the_vault() {
         let dir = TempDir::new("gone");
-        let link = link(&dir, "/J", GONE);
+        let link = junction(&dir, GONE);
         assert!(is_volume_link(&link));
         ensure_empty_folder(&link).unwrap_err();
         remove_within(&link, NO_WAIT).unwrap();
@@ -173,7 +176,7 @@ mod tests {
             .unwrap();
         let volume = String::from_utf8(out.stdout).unwrap();
         let dir = TempDir::new("live");
-        let link = link(&dir, "/J", volume.trim());
+        let link = junction(&dir, volume.trim());
         assert!(is_volume_link(&link));
         let error = remove_within(&link, NO_WAIT).unwrap_err().to_string();
         assert!(error.contains("still a link to a volume"), "{error}");
@@ -188,7 +191,7 @@ mod tests {
         let targets = [r"C:\vvault-test-no-such-folder", &below];
         for (at, target) in targets.into_iter().enumerate() {
             let dir = TempDir::new(&format!("junction-{at}"));
-            let link = link(&dir, "/J", target);
+            let link = junction(&dir, target);
             assert!(!is_volume_link(&link), "{target}");
             remove_within(&link, NO_WAIT).unwrap();
             assert!(is_link(&link), "{target}");
@@ -204,13 +207,13 @@ mod tests {
     fn a_symbolic_link_to_a_volume_that_is_gone_stays() {
         let dir = TempDir::new("symlink");
         // Needs an administrator or developer mode. CI has the right, so there it has to work.
-        if std::os::windows::fs::symlink_dir(GONE, dir.0.join("probe")).is_err()
-            && std::env::var_os("CI").is_none()
-        {
+        let link = dir.0.join("link");
+        let made = std::os::windows::fs::symlink_dir(GONE, &link);
+        if made.is_err() && std::env::var_os("CI").is_none() {
             eprintln!("not tested: no right to make symbolic links");
             return;
         }
-        let link = link(&dir, "/D", GONE);
+        made.unwrap();
         assert!(!is_volume_link(&link));
         remove_within(&link, NO_WAIT).unwrap();
         assert!(is_link(&link));
