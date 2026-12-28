@@ -8,19 +8,11 @@
 #              decisions about an existing install.
 #   -Cleanup   removes what a run that did not finish left: vvrt-* accounts, vvault-redteam-* folders, the test build,
 #              and installs the baseline MSI if there was an install before that run.
-#   -HandFolder    before the cases, installs the fixed build and waits while a person tries it (hand-test.ps1);
-#                  -HandOwnerPid is the program that guides them.
-#   -CaseSet   Shared: only RT-16, RT-08 after it, the smoke and the crash test, on the fixed build. None: only the person's steps.
-#   -ServiceLogs   keeps a copy of each build's service log in this folder, as the uninstall removes it.
 param(
     [string]$BaselineMsi = 'target\redteam\baseline.msi',
     [string]$FixedMsi = '',
     [switch]$SelfTest,
-    [switch]$Cleanup,
-    [string]$HandFolder = '',
-    [int]$HandOwnerPid = 0,
-    [string]$ServiceLogs = '',
-    [ValidateSet('All', 'Shared', 'None')][string]$CaseSet = 'All'
+    [switch]$Cleanup
 )
 
 $ErrorActionPreference = 'Stop'
@@ -30,7 +22,6 @@ $RepoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $CasesDir = Join-Path $PSScriptRoot 'cases'
 . (Join-Path $PSScriptRoot 'existing-install.ps1')
 . (Join-Path $PSScriptRoot 'vault-tests.ps1')
-. (Join-Path $PSScriptRoot 'hand-test.ps1')
 
 function Get-PackageMsi([string]$CargoToml) {
     if ($CargoToml -notmatch '(?m)^version\s*=\s*"([^"]+)"') { throw 'cannot read the package version from Cargo.toml' }
@@ -379,7 +370,6 @@ function Install-Build([string]$Msi, [string]$Label) {
 }
 
 function Uninstall-Build([string]$Msi, [string]$Label) {
-    Save-ServiceLog $Label
     $logFile = Join-Path $env:TEMP "vvault-redteam-$Label-uninstall.log"
     Remove-Item -LiteralPath $logFile -Force -ErrorAction SilentlyContinue
     $exit = Invoke-Msiexec @('/x', ('"' + $Msi + '"'), '/qn', '/l*v', ('"' + $logFile + '"'))
@@ -387,15 +377,6 @@ function Uninstall-Build([string]$Msi, [string]$Label) {
     $script:InstallAttempted = $false
     Wait-InstallGone "$Label build"
     Write-Log "uninstalled $Label build"
-}
-
-function Save-ServiceLog([string]$Label) {
-    if (-not $ServiceLogs) { return }
-    New-Item -ItemType Directory -Force -Path $ServiceLogs | Out-Null
-    foreach ($name in 'service.log.1', 'service.log') {
-        Get-Content -LiteralPath (Join-Path $InstallDir "service\$name") -ErrorAction SilentlyContinue |
-            Add-Content -LiteralPath (Join-Path $ServiceLogs "$Label.log")
-    }
 }
 
 function Wait-InstallGone([string]$Label) {
@@ -610,7 +591,7 @@ function Invoke-Build([string]$Label, [string]$Msi, [object[]]$Cases, [pscredent
     $results = @()
     $order = @($Cases)
     # Once more after the shared vaults: an NTFS volume has to be as closed as before them.
-    if ($Label -eq 'fixed') { $order += @(Get-Cases | Where-Object { $_.Name -eq 'RT-08' }) }
+    if ($Label -eq 'fixed') { $order += @($Cases | Where-Object { $_.Name -eq 'RT-08' }) }
     foreach ($case in $order) {
         $rig = @{
             Exe = $Exe; InstallDir = $InstallDir; WorkRoot = $WorkRoot
@@ -639,11 +620,8 @@ function Invoke-Build([string]$Label, [string]$Msi, [object[]]$Cases, [pscredent
     $kinds = $(if ($Label -eq 'fixed') { 'shared', 'ntfs' } else { 'ntfs' })
     $crash = Invoke-CrashTest $Members[0] $WorkRoot $runAs $kinds ($Label -eq 'fixed')
     Write-Log "RESULT $Label crash $crash"
-    $old = 'PASS not asked for'
-    if ($CaseSet -eq 'All') {
-        $old = Invoke-OldVaultTest $phase $Members[0] $WorkRoot $runAs $Letter
-        Write-Log "RESULT $Label oldvault $old"
-    }
+    $old = Invoke-OldVaultTest $phase $Members[0] $WorkRoot $runAs $Letter
+    Write-Log "RESULT $Label oldvault $old"
     Stop-LeftoverVaults $Members $WorkRoot
     Uninstall-Build $Msi $Label
     return [pscustomobject]@{ Results = $results; Smoke = $smoke; Crash = $crash; OldVault = $old }
@@ -666,14 +644,11 @@ function Invoke-Cases([object[]]$Cases) {
     $outsiders = @($all | Select-Object -Skip $memberCount)
     $workRoot = New-WorkRoot @($all | ForEach-Object { $_.UserName })
 
-    # The baseline has no shared vaults.
-    if ($CaseSet -eq 'All') {
-        $baseline = Invoke-Build 'baseline' $BaselineMsi $Cases $members $outsiders $workRoot $letter
-        if ($baseline.OldVault -notmatch '^PASS') { $failures += "old vault (baseline): $($baseline.OldVault)" }
-        foreach ($result in $baseline.Results) {
-            if ($result.Output -notmatch '^VULNERABLE:') {
-                Write-Log "UNCONFIRMED $($result.Name) baseline did not show VULNERABLE: live attack not reproduced"
-            }
+    $baseline = Invoke-Build 'baseline' $BaselineMsi $Cases $members $outsiders $workRoot $letter
+    if ($baseline.OldVault -notmatch '^PASS') { $failures += "old vault (baseline): $($baseline.OldVault)" }
+    foreach ($result in $baseline.Results) {
+        if ($result.Output -notmatch '^VULNERABLE:') {
+            Write-Log "UNCONFIRMED $($result.Name) baseline did not show VULNERABLE: live attack not reproduced"
         }
     }
 
@@ -695,7 +670,6 @@ function Invoke-Run {
     $restore = $null
     try {
         $cases = Get-Cases
-        if ($CaseSet -eq 'Shared') { $cases = @($cases | Where-Object { $_.Name -eq 'RT-16' }) }
         $installed = Test-Preflight $cases
         $preflightPassed = $true
         $sids = @()
@@ -710,8 +684,7 @@ function Invoke-Run {
             Write-Log "run: removing the installed vvault for the test; $($sids.Count) group member(s) noted"
             Uninstall-Products
         }
-        if ($HandFolder) { $failures += @(Invoke-HandTest $HandFolder $HandOwnerPid $FixedMsi) }
-        if ($CaseSet -ne 'None') { $failures += @(Invoke-Cases $cases) }
+        $failures += @(Invoke-Cases $cases)
     } catch {
         $failures += "run aborted: $($_.Exception.Message)"
     } finally {

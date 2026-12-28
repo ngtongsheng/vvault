@@ -123,16 +123,6 @@ function Restore-Path([string]$Path, [string]$Guid) {
     return 'put back by the test'
 }
 
-# For the rehearsal only, asked for with a variable of the machine: a Windows that forgets the folder when a disk restarts,
-# in its list alone or altogether.
-function Invoke-Forgetting($Volume) {
-    $what = [Environment]::GetEnvironmentVariable('VVAULT_REHEARSE_FORGET', 'Machine')
-    if (-not $what) { return }
-    if ($what -eq 'folder') { [VaultNative]::Unmount("$($Volume.Mount)\"); Write-Log 'rehearsal: the folder no longer leads to the volume'; return }
-    Hide-AccessPath $Volume.Mount $Volume.Guid $Volume.Disk
-    Write-Log 'rehearsal: Windows no longer lists the folder'
-}
-
 # The volume without the protection. Returns its new names. $Letter: a drive letter that has to lead there too.
 function Restart-Unprotected($Volume, [string]$Letter = '') {
     $guid = $Volume.Guid
@@ -148,7 +138,6 @@ function Restart-Unprotected($Volume, [string]$Letter = '') {
         & "$env:SystemRoot\System32\fsutil.exe" volume dismount $guid | Out-Null
         Wait-For 'the volume after a restart of its disk' { [IO.Directory]::Exists($root) }
     }
-    Invoke-Forgetting $Volume
     Write-Log "RT-16 restart | after: $(Get-VolumeState $guid $Volume.Mount $Volume.Disk)"
     $folder = Restore-Path $Volume.Mount $guid
     $drive = $(if ($Letter) { Restore-Path "$($Letter):" $guid } else { 'none' })

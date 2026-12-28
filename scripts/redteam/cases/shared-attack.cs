@@ -190,23 +190,6 @@ public static class VaultNative
         }
     }
 
-    // For the rehearsal: Windows' mount manager no longer lists the path for the volume, but the folder still leads there.
-    public static void Forget(string path, string volume)
-    {
-        const uint MountPointDeleted = 0x6DC01C;
-        byte[] from = Encoding.Unicode.GetBytes(path), to = Encoding.Unicode.GetBytes(volume);
-        byte[] input = new byte[8 + from.Length + to.Length];
-        ushort[] header = { 8, (ushort)from.Length, (ushort)(8 + from.Length), (ushort)to.Length };
-        Buffer.BlockCopy(header, 0, input, 0, 8);
-        from.CopyTo(input, 8);
-        to.CopyTo(input, 8 + from.Length);
-        using (SafeFileHandle manager = Open(@"\\.\MountPointManager", GenericRead | GenericWrite, false))
-        {
-            int done;
-            Check(DeviceIoControl(manager, MountPointDeleted, input, input.Length, null, 0, out done, IntPtr.Zero));
-        }
-    }
-
     // Ends one connection on 127.0.0.1, as an administrator.
     public static void Drop(int localPort, int remotePort)
     {

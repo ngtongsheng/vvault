@@ -1,4 +1,4 @@
-# Dot-sourced by hand-test.ps1 and cases/shared-vault.ps1: the volume behind a vault's folder, asked from the folder and
+# Dot-sourced by vault-tests.ps1 and cases/shared-vault.ps1: the volume behind a vault's folder, asked from the folder and
 # the volume themselves. Not from Get-Partition: on one Windows 11 its AccessPaths no longer named the folder after the
 # disk had been offline and online.
 if (-not ('VaultNative' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'cases\shared-attack.cs') }
@@ -41,16 +41,4 @@ function Get-VolumeState([string]$Guid, [string]$Mount, [int]$Disk = -1) {
     $text = @($facts.Keys | ForEach-Object { "$_=$($facts[$_])" }) -join ' | '
     if ($Mount) { $text = $text.Replace($Mount, '<folder>') }
     return $text -replace '\s+', ' '
-}
-
-# For the rehearsal: takes the folder out of the list that Get-Partition shows; the folder still leads to the volume.
-function Hide-AccessPath([string]$Mount, [string]$Guid, [int]$Disk) {
-    $target = '\??\' + $Guid.Substring(4)
-    $errors = @()
-    foreach ($source in "\DosDevices\$Mount", "\DosDevices\$Mount\", "\??\$Mount", "\??\$Mount\") {
-        try { [VaultNative]::Forget($source, $target) } catch { $errors += $_.Exception.GetBaseException().Message }
-        Update-HostStorageCache
-        if (@(Get-Partition -DiskNumber $Disk | Where-Object { $_.AccessPaths -contains "$Mount\" }).Count -eq 0) { return }
-    }
-    throw "rehearsal: Windows still lists the folder: $($errors -join '; ')"
 }
