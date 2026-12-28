@@ -115,6 +115,8 @@ function Restart-CrashedService([bool]$StartsItself) {
 # must not leave the folder as a link. $StartsItself: Windows has to start the service again, which 0.4.1 did not ask
 # for; there the test starts it, or everything after this would fail. Every kind and both ways run, whatever the ones
 # before did.
+# The file is flushed, as a program does that must not lose it: it has to be there. A second one is written without that
+# right before the kill. Windows still has it in memory, and loses it with any disk that goes away, so it is only noted.
 function Invoke-CrashTest([pscredential]$Member, [string]$WorkRoot, [scriptblock]$RunAs, [string[]]$Kinds, [bool]$StartsItself) {
     . (Join-Path $PSScriptRoot 'volume-lookup.ps1')
     $dir = Join-Path $WorkRoot 'crash'
@@ -126,9 +128,17 @@ function Invoke-CrashTest([pscredential]$Member, [string]$WorkRoot, [scriptblock
             $mount = "$dir\home\vvault\$name"
             $target = "--mount '$mount'$(if ($kind -eq 'shared') { ' --shared' })"
             $v = Get-VaultSteps @{ Name = $name; Target = $target; Root = $mount; Size = '32M' } $dir
+            $late = "$mount\late.txt"
+            $write = @{ Name = "$name write"; Expect = 'WROTE'; Script = @"
+`$bytes = [Text.Encoding]::ASCII.GetBytes('$name-one')
+`$file = [IO.File]::Create('$mount\$name.txt')
+try { `$file.Write(`$bytes, 0, `$bytes.Length); `$file.Flush(`$true) } finally { `$file.Dispose() }
+[IO.File]::WriteAllText('$late', 'late')
+'WROTE'
+"@ }
             $failed = $null
             try {
-                $failed = Invoke-VaultSteps $Member $RunAs $environment @($v.Create, $v.On, $v.Write)
+                $failed = Invoke-VaultSteps $Member $RunAs $environment @($v.Create, $v.On, $write)
                 if (-not $failed) {
                     $guid = Get-VolumeGuid $mount
                     $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -141,7 +151,12 @@ function Invoke-CrashTest([pscredential]$Member, [string]$WorkRoot, [scriptblock
                         if (-not $failed -and $left -eq 'link') { $failed = 'off said ok and left the folder as a link' }
                     }
                     # Also after a failure: the next question is whether the vault is lost to its owner.
-                    $on = Invoke-VaultSteps $Member $RunAs $environment @($v.On, $v.Read, $v.Off, $v.StatusOff)
+                    $on = Invoke-VaultSteps $Member $RunAs $environment @($v.On, $v.Read)
+                    if (-not $on) {
+                        $seen = & $RunAs $Member "if ([IO.File]::Exists('$late')) { 'KEPT' } else { 'LOST' }"
+                        Write-Log "crash | $kind, first $way | the flushed file is there; the one still in Windows' memory: $(Format-Output $seen)"
+                        $on = Invoke-VaultSteps $Member $RunAs $environment @($v.Off, $v.StatusOff)
+                    }
                     Write-Log "crash | $kind, first $way | on, read and off after $([int]$clock.Elapsed.TotalSeconds) s: $(if ($on) { $on } else { 'ok' })"
                     if ($on) { $failed = "$(if ($failed) { "$failed; " })$on" }
                 }
@@ -153,5 +168,5 @@ function Invoke-CrashTest([pscredential]$Member, [string]$WorkRoot, [scriptblock
         }
     }
     if ($failures) { return "FAIL $($failures -join '; ')" }
-    return "PASS the service was killed while a vault was on ($($Kinds -join ' and ')): it turned on again with its file, at once and after off"
+    return "PASS the service was killed while a vault was on ($($Kinds -join ' and ')): it turned on again with the flushed file, at once and after off"
 }

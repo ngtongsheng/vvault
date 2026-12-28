@@ -109,7 +109,7 @@ try {
     # The look whether the folder is held can itself be in the service's way, which then refuses the vault (error 32)
     # before there was anything to swap. That says nothing, so it is tried again; it never counts as SAFE.
     foreach ($try in 1..5) {
-        $seen = (& $Rig.RunAs $attacker ($prefix + $attack) | Out-String).Trim()
+        $seen = "try $($try): $((& $Rig.RunAs $attacker ($prefix + $attack) | Out-String).Trim())"
         if (& $isLink $target) { return "VULNERABLE: ($Swap) the member's vault is mounted on the protected folder: $seen" }
         if ($seen -notmatch 'SWAP none' -or $seen -notmatch '\(os error 32\)') { break }
     }
