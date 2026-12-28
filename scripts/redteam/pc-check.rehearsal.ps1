@@ -30,7 +30,7 @@ $ProgressPreference = 'SilentlyContinue'
 Set-StrictMode -Version 2
 
 $Repository = 'ngtongsheng/vvault'
-$Commit = '643daf85c3d01d6d2fadbec0d29b62d55d3448de'
+$Commit = 'd0b67ede7e8a4eaeb7468f1ab9f9e2314553fe43'
 $RunId = '52275997918'
 $FixedName = 'vvault-0.5.0-x86_64.msi'
 $FixedHash = '5186923630b603143a9f1359c89800aa9c78bdd9891640be0944a3abd1b7bc0f'
