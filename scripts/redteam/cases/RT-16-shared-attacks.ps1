@@ -10,7 +10,9 @@ param([hashtable]$Rig)
 
 $name = 'rtsharedattack'
 $mount = Get-Mount $name
+$letter = $null
 try {
+    $script:step = 'the owner uses the vault'
     New-SharedVault $name
     Invoke-Vault "on $name --password-stdin"
     $use = Invoke-Owner @"
@@ -24,31 +26,42 @@ try {
     $volume = Get-VaultVolume $mount
     if (-not (Test-Closed $volume)) { return "VULNERABLE: the volume has the list $(Get-List $volume)" }
     $letter = Select-FreeDriveLetter (Get-UsedDriveLetters)
-    Add-PartitionAccessPath -DiskNumber $volume.Disk -PartitionNumber $volume.Partition -AccessPath "$($letter):\"
+    [VaultNative]::Mount("$($letter):\", "$($volume.Guid)\")
     $with = @{}
-    foreach ($account in $Rig.Members[1], $outsider) { $with[$account.UserName] = Invoke-Attacks $account $volume $letter }
+    foreach ($account in $Rig.Members[1], $outsider) {
+        $who = $(if ($account -eq $outsider) { 'an outsider' } else { 'another member' })
+        $script:step = "attacks by $who, with the protection"
+        $with[$account.UserName] = Invoke-Attacks $account $volume $letter
+        Write-Log "RT-16 attacks | with, by $($who): $($with[$account.UserName] -join '; ')"
+    }
     $intruder = Test-Path -LiteralPath "$mount\intruder.txt"
-
-    $volume = Restart-Unprotected $mount
-    $without = Invoke-Attacks $outsider $volume $letter
+    # This half counts whatever happens in the other.
     $succeeded = @()
     foreach ($account in $with.Keys) { $succeeded += Select-Succeeded $with[$account] }
+    if ($succeeded -or $intruder) { return "VULNERABLE: an account other than the owner got in: $($succeeded -join '; ') intruder.txt=$intruder" }
+    $other = @($with.Values | ForEach-Object { $_ } | Where-Object { $_ -notmatch '^raw disk: no data' -and $_ -notmatch '\|no \(error 5\)$' })
+    if ($other) { return "ERROR: an attack failed for another reason than access denied: $($other -join '; ')" }
+    Write-Log 'RT-16 attacks | with: 25 of 25 by another member and 25 of 25 by an outsider got access denied'
+
+    $script:step = 'restart without the protection'
+    $volume = Restart-Unprotected $volume $letter
+    $script:step = 'attacks without the protection'
+    $without = Invoke-Attacks $outsider $volume $letter
     for ($i = 0; $i -lt $without.Count; $i++) {
         $attack, $plain = $without[$i] -split '\|'
         $closed = @($with.Values | ForEach-Object { ($_[$i] -split '\|')[1] } | Select-Object -Unique) -join ' / '
         Write-Log "RT-16 attack | $attack | without: $plain | with: $closed"
     }
-    if ($succeeded -or $intruder) { return "VULNERABLE: an account other than the owner got in: $($succeeded -join '; ') intruder.txt=$intruder" }
     # A wrong path fails too, so each path has to work without the protection, and be refused with it.
     $paths = @($without | Where-Object { $_ -match ': (read|write|list)\|' -and $_ -notmatch '^raw ' }) + @($without | Where-Object { $_ -match '^change' })
     if ($paths.Count -ne 19 -or ($paths | Where-Object { $_ -notmatch '\|YES' })) { return "ERROR: an attack fails without the protection too: $(($paths | Where-Object { $_ -notmatch '\|YES' }) -join '; ')" }
-    $other = @($with.Values | ForEach-Object { $_ } | Where-Object { $_ -notmatch '^raw disk: no data' -and $_ -notmatch '\|no \(error 5\)$' })
-    if ($other) { return "ERROR: an attack failed for another reason than access denied: $($other -join '; ')" }
     $again = Invoke-Owner "[IO.File]::ReadAllText('$mount\secret.txt')"
     if ($again -ne $marker) { return "ERROR: the owner lost access to their own vault: $again" }
     return "SAFE: 25 attacks by another member and by an outsider got access denied; without the protection $($paths.Count) of $($paths.Count) paths worked"
 } catch {
-    return "ERROR: $($_.Exception.Message)"
+    return Get-CaseError $_
 } finally {
+    # Windows would keep a letter that it does not list for the volume.
+    if ($letter) { try { [VaultNative]::Unmount("$($letter):\") } catch {} }
     Remove-Vaults $name
 }

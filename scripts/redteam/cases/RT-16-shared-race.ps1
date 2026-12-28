@@ -24,6 +24,7 @@ try {
 
     $found = 0; $slowest = 0
     foreach ($round in 1..35) {
+        $script:step = "round $round with the protection"
         $vault = $(if ($round -le 30) { $name } else { $new })
         $folder = Get-Mount $vault
         if ($vault -eq $new) {
@@ -54,21 +55,23 @@ try {
     $volume = Get-VaultVolume $mount
     $opened = 0; $planted = 0
     foreach ($round in 1..10) {
+        $script:step = "round $round without the protection"
         $racing = $true
         Start-Race $volume.Number $true
-        $volume = Restart-Unprotected $mount
+        $volume = Restart-Unprotected $volume
         Start-Sleep -Milliseconds 300
         $race = Stop-Race
         $racing = $false
         if ($race.Opened) { $opened++ }
         if ($race.Planted) { $planted++ }
+        Write-Log "RT-16 race | without: round $($round): $($race.Text)"
     }
     Write-Log "RT-16 race | without: 10 rounds, $opened opened, $planted planted"
     if ($opened -ne 10) { return "ERROR: the outsider opened the file in only $opened of 10 rounds without the protection" }
     if ($found -lt 30) { return "ERROR: the outsider found the volume in only $found of 35 rounds, so little is proven" }
     return "SAFE: 0 of 35 rounds opened, the volume was found in $found; without the protection $opened of 10"
 } catch {
-    return "ERROR: $($_.Exception.Message)"
+    return Get-CaseError $_
 } finally {
     if ($racing) { Send-Signal $outsider 'race.stop' }
     Remove-Vaults $name, $new

@@ -10,6 +10,7 @@
 #              and installs the baseline MSI if there was an install before that run.
 #   -HandFolder    before the cases, installs the fixed build and waits while a person tries it (hand-test.ps1);
 #                  -HandOwnerPid is the program that guides them.
+#   -CaseSet   Shared: only RT-16, RT-08 after it and the smoke test, on the fixed build. None: only the person's steps.
 #   -ServiceLogs   keeps a copy of each build's service log in this folder, as the uninstall removes it.
 param(
     [string]$BaselineMsi = 'target\redteam\baseline.msi',
@@ -18,7 +19,8 @@ param(
     [switch]$Cleanup,
     [string]$HandFolder = '',
     [int]$HandOwnerPid = 0,
-    [string]$ServiceLogs = ''
+    [string]$ServiceLogs = '',
+    [ValidateSet('All', 'Shared', 'None')][string]$CaseSet = 'All'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -608,7 +610,7 @@ function Invoke-Build([string]$Label, [string]$Msi, [object[]]$Cases, [pscredent
     $results = @()
     $order = @($Cases)
     # Once more after the shared vaults: an NTFS volume has to be as closed as before them.
-    if ($Label -eq 'fixed') { $order += @($Cases | Where-Object { $_.Name -eq 'RT-08' }) }
+    if ($Label -eq 'fixed') { $order += @(Get-Cases | Where-Object { $_.Name -eq 'RT-08' }) }
     foreach ($case in $order) {
         $rig = @{
             Exe = $Exe; InstallDir = $InstallDir; WorkRoot = $WorkRoot
@@ -633,21 +635,62 @@ function Invoke-Build([string]$Label, [string]$Msi, [object[]]$Cases, [pscredent
         $smoke = Invoke-SmokeTest $Members[0] $WorkRoot $runAs
         Write-Log "RESULT fixed smoke $smoke"
     }
-    $old = Invoke-OldVaultTest $phase $Members[0] $WorkRoot $runAs $Letter
-    Write-Log "RESULT $Label oldvault $old"
+    $old = 'PASS not asked for'
+    if ($CaseSet -eq 'All') {
+        $old = Invoke-OldVaultTest $phase $Members[0] $WorkRoot $runAs $Letter
+        Write-Log "RESULT $Label oldvault $old"
+    }
     Stop-LeftoverVaults $Members $WorkRoot
     Uninstall-Build $Msi $Label
     return [pscustomobject]@{ Results = $results; Smoke = $smoke; OldVault = $old }
 }
 
+# Runs the cases on the baseline and then on the fixed build. Returns the failures.
+function Invoke-Cases([object[]]$Cases) {
+    $failures = @()
+    $letter = Select-FreeDriveLetter (Get-UsedDriveLetters)
+    $memberCount = 1
+    $outsiderCount = 0
+    foreach ($case in $Cases) {
+        $memberCount = [Math]::Max($memberCount, $case.Members)
+        $outsiderCount = [Math]::Max($outsiderCount, $case.Outsiders)
+    }
+    Write-Log "run: $($Cases.Count) case(s); accounts members=$memberCount outsiders=$outsiderCount; baseline=$BaselineMsi fixed=$FixedMsi"
+    $all = @(New-TestAccounts $memberCount $outsiderCount)
+    $members = @($all | Select-Object -First $memberCount)
+    $script:TestMembers = $members
+    $outsiders = @($all | Select-Object -Skip $memberCount)
+    $workRoot = New-WorkRoot @($all | ForEach-Object { $_.UserName })
+
+    # The baseline has no shared vaults.
+    if ($CaseSet -eq 'All') {
+        $baseline = Invoke-Build 'baseline' $BaselineMsi $Cases $members $outsiders $workRoot $letter
+        if ($baseline.OldVault -notmatch '^PASS') { $failures += "old vault (baseline): $($baseline.OldVault)" }
+        foreach ($result in $baseline.Results) {
+            if ($result.Output -notmatch '^VULNERABLE:') {
+                Write-Log "UNCONFIRMED $($result.Name) baseline did not show VULNERABLE: live attack not reproduced"
+            }
+        }
+    }
+
+    $fixed = Invoke-Build 'fixed' $FixedMsi $Cases $members $outsiders $workRoot $letter
+    foreach ($result in $fixed.Results) {
+        if ($result.Output -notmatch ('^' + $result.Expect + ':')) { $failures += "$($result.Name) expected $($result.Expect), got: $($result.Output)" }
+    }
+    if ($fixed.Smoke -notmatch '^PASS') { $failures += "smoke test: $($fixed.Smoke)" }
+    if ($fixed.OldVault -notmatch '^PASS') { $failures += "old vault: $($fixed.OldVault)" }
+    return $failures
+}
+
 function Invoke-Run {
     $failures = @()
-    $members = @(); $outsiders = @()
+    $script:TestMembers = @()
     $cleanupOk = $true
     $preflightPassed = $false
     $restore = $null
     try {
         $cases = Get-Cases
+        if ($CaseSet -eq 'Shared') { $cases = @($cases | Where-Object { $_.Name -eq 'RT-16' }) }
         $installed = Test-Preflight $cases
         $preflightPassed = $true
         $sids = @()
@@ -663,40 +706,14 @@ function Invoke-Run {
             Uninstall-Products
         }
         if ($HandFolder) { $failures += @(Invoke-HandTest $HandFolder $HandOwnerPid $FixedMsi) }
-        $letter = Select-FreeDriveLetter (Get-UsedDriveLetters)
-        $memberCount = 1
-        $outsiderCount = 0
-        foreach ($case in $cases) {
-            $memberCount = [Math]::Max($memberCount, $case.Members)
-            $outsiderCount = [Math]::Max($outsiderCount, $case.Outsiders)
-        }
-        Write-Log "run: $($cases.Count) case(s); accounts members=$memberCount outsiders=$outsiderCount; baseline=$BaselineMsi fixed=$FixedMsi"
-        $all = @(New-TestAccounts $memberCount $outsiderCount)
-        $members = @($all | Select-Object -First $memberCount)
-        $outsiders = @($all | Select-Object -Skip $memberCount)
-        $workRoot = New-WorkRoot @($all | ForEach-Object { $_.UserName })
-
-        $baseline = Invoke-Build 'baseline' $BaselineMsi $cases $members $outsiders $workRoot $letter
-        if ($baseline.OldVault -notmatch '^PASS') { $failures += "old vault (baseline): $($baseline.OldVault)" }
-        foreach ($result in $baseline.Results) {
-            if ($result.Output -notmatch '^VULNERABLE:') {
-                Write-Log "UNCONFIRMED $($result.Name) baseline did not show VULNERABLE: live attack not reproduced"
-            }
-        }
-
-        $fixed = Invoke-Build 'fixed' $FixedMsi $cases $members $outsiders $workRoot $letter
-        foreach ($result in $fixed.Results) {
-            if ($result.Output -notmatch ('^' + $result.Expect + ':')) { $failures += "$($result.Name) expected $($result.Expect), got: $($result.Output)" }
-        }
-        if ($fixed.Smoke -notmatch '^PASS') { $failures += "smoke test: $($fixed.Smoke)" }
-        if ($fixed.OldVault -notmatch '^PASS') { $failures += "old vault: $($fixed.OldVault)" }
+        if ($CaseSet -ne 'None') { $failures += @(Invoke-Cases $cases) }
     } catch {
         $failures += "run aborted: $($_.Exception.Message)"
     } finally {
         # Without the record nothing was changed yet.
         if ($preflightPassed -and $restore) {
             try {
-                $problems = @(Invoke-RunCleanup $members $false $restore)
+                $problems = @(Invoke-RunCleanup $script:TestMembers $false $restore)
                 if ($problems.Count -gt 0) { $cleanupOk = $false; $failures += "cleanup not verified: $($problems -join '; ')" }
             } catch {
                 $cleanupOk = $false

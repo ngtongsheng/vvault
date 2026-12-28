@@ -47,6 +47,17 @@ public static class VaultNative
     [DllImport("ntdll.dll")]
     static extern int RtlNtStatusToDosError(int status);
 
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool GetVolumeNameForVolumeMountPointW(string folder, StringBuilder name, int length);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool SetVolumeMountPointW(string folder, string volume);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool DeleteVolumeMountPointW(string folder);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool GetVolumeInformationW(string root, IntPtr label, int labelLength, IntPtr serial, IntPtr longest, IntPtr flags, StringBuilder system, int length);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool DeviceIoControl(SafeFileHandle handle, uint code, byte[] input, int inputLength, [Out] int[] output, int outputLength, out int done, IntPtr overlapped);
+
     [DllImport("iphlpapi.dll")]
     static extern int SetTcpEntry(int[] row);
 
@@ -146,6 +157,54 @@ public static class VaultNative
         char[] target = new char[1 << 20];
         int length = QueryDosDeviceW(name, target, target.Length);
         return new string(target, 0, length).Split(new char[] { '\0' }, StringSplitOptions.RemoveEmptyEntries);
+    }
+
+    // The volume GUID path that a folder or drive letter leads to. Both end in a backslash.
+    public static string VolumeOf(string path)
+    {
+        StringBuilder name = new StringBuilder(100);
+        Check(GetVolumeNameForVolumeMountPointW(path, name, name.Capacity));
+        return name.ToString();
+    }
+
+    public static void Mount(string path, string volume) { Check(SetVolumeMountPointW(path, volume)); }
+    public static void Unmount(string path) { Check(DeleteVolumeMountPointW(path)); }
+
+    public static string FileSystem(string root)
+    {
+        StringBuilder name = new StringBuilder(100);
+        Check(GetVolumeInformationW(root, IntPtr.Zero, 0, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, name, name.Capacity));
+        return name.ToString();
+    }
+
+    // The numbers of the disk and the partition of a volume, given without a backslash at the end.
+    public static int[] DiskAndPartition(string volume)
+    {
+        const uint GetDeviceNumber = 0x2D1080;
+        using (SafeFileHandle handle = Open(volume, 0, false))
+        {
+            int[] number = new int[3];
+            int done;
+            Check(DeviceIoControl(handle, GetDeviceNumber, null, 0, number, 12, out done, IntPtr.Zero));
+            return new int[] { number[1], number[2] };
+        }
+    }
+
+    // For the rehearsal: Windows' mount manager no longer lists the path for the volume, but the folder still leads there.
+    public static void Forget(string path, string volume)
+    {
+        const uint MountPointDeleted = 0x6DC01C;
+        byte[] from = Encoding.Unicode.GetBytes(path), to = Encoding.Unicode.GetBytes(volume);
+        byte[] input = new byte[8 + from.Length + to.Length];
+        ushort[] header = { 8, (ushort)from.Length, (ushort)(8 + from.Length), (ushort)to.Length };
+        Buffer.BlockCopy(header, 0, input, 0, 8);
+        from.CopyTo(input, 8);
+        to.CopyTo(input, 8 + from.Length);
+        using (SafeFileHandle manager = Open(@"\\.\MountPointManager", GenericRead | GenericWrite, false))
+        {
+            int done;
+            Check(DeviceIoControl(manager, MountPointDeleted, input, input.Length, null, 0, out done, IntPtr.Zero));
+        }
     }
 
     // Ends one connection on 127.0.0.1, as an administrator.

@@ -11,6 +11,7 @@ param(
     [int]$TotalMinutes = 28,
     # The build to compare with and to put back; the same as -Msi if not given.
     [string]$BaselineMsi = '',
+    [ValidateSet('All', 'Shared', 'None')][string]$CaseSet = 'All',
     [string]$HandFolder = '',
     [int]$HandOwnerPid = 0
 )
@@ -69,7 +70,7 @@ function Save-Evidence {
 
 if (-not $BaselineMsi) { $BaselineMsi = $Msi }
 $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $PSScriptRoot 'run-elevated.ps1')`"",
-    '-BaselineMsi', "`"$BaselineMsi`"", '-FixedMsi', "`"$Msi`"", '-ServiceLogs', "`"$(Join-Path $Evidence 'service')`"")
+    '-BaselineMsi', "`"$BaselineMsi`"", '-FixedMsi', "`"$Msi`"", '-ServiceLogs', "`"$(Join-Path $Evidence 'service')`"", '-CaseSet', $CaseSet)
 if ($HandFolder) { $arguments += '-HandFolder', "`"$HandFolder`"", '-HandOwnerPid', "$HandOwnerPid" }
 $run = Start-Process $powershell -WindowStyle Hidden -PassThru -ArgumentList $arguments
 # Without this the exit code is not there later.

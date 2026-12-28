@@ -19,7 +19,16 @@ $marker = 'secret of the owner'
 
 New-Item -ItemType Directory -Force -Path $app, $homeDir | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'shared-attack.cs') -Destination $attackCode -Force
-if (-not ('VaultNative' -as [type])) { Add-Type -Path $attackCode }
+. (Join-Path (Split-Path -Parent $PSScriptRoot) 'volume-lookup.ps1')
+# What a case is doing, and the last volume it looked at, for the log of an error.
+$script:step = 'start'
+$script:lastVolume = $null
+
+# The text of an error result. Logs first what the volume looks like now.
+function Get-CaseError($Record) {
+    if ($script:lastVolume) { Write-Log "RT-16 state at the error | $(Get-VolumeState $script:lastVolume.Guid $script:lastVolume.Mount $script:lastVolume.Disk)" }
+    return "ERROR: at '$($script:step)': $($Record.Exception.Message)"
+}
 
 function Wait-For([string]$What, [scriptblock]$Condition, [int]$Seconds = 60) {
     $deadline = (Get-Date).AddSeconds($Seconds)
@@ -61,23 +70,24 @@ function Remove-Vaults([string[]]$Names) {
     try { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue } catch {}
 }
 
-# Every name of the volume that is mounted at the folder. The names with a number change when the disk restarts.
+# Every name of the volume that the folder leads to. The names with a number change when the disk restarts.
 function Get-VaultVolume([string]$Mount) {
-    $partition = Get-Partition | Where-Object { $_.AccessPaths -contains "$Mount\" } | Select-Object -First 1
-    if (-not $partition) { throw "no partition is mounted at $Mount" }
-    $guid = ($partition.AccessPaths | Where-Object { $_ -like '\\?\Volume*' } | Select-Object -First 1).TrimEnd('\')
-    $name = "Harddisk$($partition.DiskNumber)Partition$($partition.PartitionNumber)"
-    $device = [VaultNative]::DosDevice($name)[0]
+    $guid = Get-VolumeGuid $Mount
+    $disk, $partition = [VaultNative]::DiskAndPartition($guid)
+    $device = [VaultNative]::DosDevice($guid.Substring(4))[0]
+    $name = "Harddisk$($disk)Partition$($partition)"
+    if ([VaultNative]::DosDevice($name)[0] -ne $device) { throw "$name is not the volume at the vault's folder" }
     # Windows keeps the keys of volumes that are gone; only one of them is this device.
     $interface = Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Enum\STORAGE\Volume' | ForEach-Object {
         "STORAGE#Volume#$($_.PSChildName)#{53f5630d-b6bf-11d0-94f2-00a0c91efb8b}"
     } | Where-Object { try { [VaultNative]::DosDevice($_)[0] -eq $device } catch { $false } } | Select-Object -First 1
     if (-not $interface) { throw 'the volume has no interface path' }
-    return [pscustomobject]@{
-        Guid = $guid; Disk = [int]$partition.DiskNumber; Partition = [int]$partition.PartitionNumber; Mount = $Mount
+    $script:lastVolume = [pscustomobject]@{
+        Guid = $guid; Disk = $disk; Partition = $partition; Mount = $Mount
         Device = "\\?\GLOBALROOT$device"; Number = [long]($device -replace '^.*HarddiskVolume', '')
         Dos = "\\?\$name"; Interface = "\\?\$interface"
     }
+    return $script:lastVolume
 }
 
 # What the service changes while a shared vault turns on: the setting for new volumes, and the mark in a volume's key.
@@ -93,21 +103,50 @@ function Test-Closed($Volume) {
     return (Get-List $Volume) -eq "O:BAG:SYD:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;0x1301bf;;;$sid)"
 }
 
-# The volume without the protection. Returns its new names.
-function Restart-Unprotected([string]$Mount) {
-    $before = Get-VaultVolume $Mount
-    Set-Disk -Number $before.Disk -IsOffline $true
-    Set-Disk -Number $before.Disk -IsOffline $false
-    $root = "$($before.Guid)\"
+# Makes the folder or drive letter lead to the volume again if it does not. Says what it did.
+function Restore-Path([string]$Path, [string]$Guid) {
+    if (Test-LeadsTo $Path $Guid) { return 'still there' }
+    try { [VaultNative]::Unmount("$Path\") } catch { Write-Log "RT-16 restart | nothing to take away at a path: $($_.Exception.GetBaseException().Message)" }
+    # A folder may have gone with its link; a drive letter has no folder.
+    if ($Path.Length -gt 2) { New-Item -ItemType Directory -Force -Path $Path | Out-Null }
+    [VaultNative]::Mount("$Path\", "$Guid\")
+    if (-not (Test-LeadsTo $Path $Guid)) { throw 'a path to the volume could not be put back' }
+    return 'put back by the test'
+}
+
+# For the rehearsal only, asked for with a variable of the machine: a Windows that forgets the folder when a disk restarts,
+# in its list alone or altogether.
+function Invoke-Forgetting($Volume) {
+    $what = [Environment]::GetEnvironmentVariable('VVAULT_REHEARSE_FORGET', 'Machine')
+    if (-not $what) { return }
+    if ($what -eq 'folder') { [VaultNative]::Unmount("$($Volume.Mount)\"); Write-Log 'rehearsal: the folder no longer leads to the volume'; return }
+    Hide-AccessPath $Volume.Mount $Volume.Guid $Volume.Disk
+    Write-Log 'rehearsal: Windows no longer lists the folder'
+}
+
+# The volume without the protection. Returns its new names. $Letter: a drive letter that has to lead there too.
+function Restart-Unprotected($Volume, [string]$Letter = '') {
+    $guid = $Volume.Guid
+    $root = "$guid\"
+    Write-Log "RT-16 restart | before: $(Get-VolumeState $guid $Volume.Mount $Volume.Disk)"
+    Set-Disk -Number $Volume.Disk -IsOffline $true
+    Set-Disk -Number $Volume.Disk -IsOffline $false
     try { Wait-For 'the volume' { [IO.Directory]::Exists($root) } 10 }
     catch {
         # Seen while the outsider hammers the volume: it is back, but Windows found no filesystem on it. The service has
         # Windows look again each time (`find_filesystem`), so do the same.
-        Write-Log "the volume came back as: $((Get-Volume -UniqueId $root).FileSystemType)"
-        & "$env:SystemRoot\System32\fsutil.exe" volume dismount $before.Guid | Out-Null
+        Write-Log "RT-16 restart | not open after 10 s: $(Get-VolumeState $guid $Volume.Mount $Volume.Disk)"
+        & "$env:SystemRoot\System32\fsutil.exe" volume dismount $guid | Out-Null
         Wait-For 'the volume after a restart of its disk' { [IO.Directory]::Exists($root) }
     }
-    return Get-VaultVolume $Mount
+    Invoke-Forgetting $Volume
+    Write-Log "RT-16 restart | after: $(Get-VolumeState $guid $Volume.Mount $Volume.Disk)"
+    $folder = Restore-Path $Volume.Mount $guid
+    $drive = $(if ($Letter) { Restore-Path "$($Letter):" $guid } else { 'none' })
+    Write-Log "RT-16 restart | the vault's folder: $folder; drive letter: $drive"
+    $now = Get-VaultVolume $Volume.Mount
+    if ($now.Guid -ne $guid -or $now.Disk -ne $Volume.Disk) { throw "another volume is at the vault's folder after the restart" }
+    return $now
 }
 
 # What an account gets on every path to the volume. Returns "attack|result" lines.
