@@ -23,15 +23,14 @@ Vault is a beta. **If you lose a password, the files in that vault are gone.** K
 
 A vault is one file, named like `taxes.rsv`. While it is **on**, you see it as a normal folder or drive. While it is **off** (locked), only the file is left, and it cannot be read without the password.
 
-**The window:** open "Vault" from the Start menu, or on a Mac from Applications. It writes names and buttons in capitals.
-
+**The window:** open "Vault" from the Start menu, or on a Mac from Applications.
 <img src="images/window-locked.png" width="300" alt="The Vault window with three locked vaults">
 
 Each box is one vault. Click the box to turn the vault on or off. The `···` button opens its menu. The folder button in the title bar adds a vault file that you already have.
 
 On a Mac the window is the same, with its close and minimise buttons on the left:
 
-<img src="images/window-mac.png" width="300" alt="The Vault window on a Mac: documents is on and shown in red, photos and taxes are locked">
+<img src="images/window-mac.png" width="300" alt="The Vault window on a Mac: documents is on, photos and taxes are locked">
 
 **The command line:** open a terminal and type the command. It works on the same list of vaults as the window. To use Vault from scripts, see [Vault for agents](agents.md).
 
@@ -39,7 +38,7 @@ On a Mac the window is the same, with its close and minimise buttons on the left
 
 Click **+ New vault**. There are three steps.
 
-**1. Name and size.** A name has up to 32 letters, digits and `-`, and does not start or end with `-`. Type the size as a whole number, then choose MB, GB or TB. The smallest is 8 MB, or 32 MB for a [shared vault](#shared-vaults-windows-and-mac), which every vault made on a Mac is. `1 GB` here means 1024 MB.
+**1. Name and size.** A name has up to 32 letters, digits and `-`, and does not start or end with `-`. Type the size as a whole number, then choose MB or GB; type a bigger vault in GB (1 TB is 1024 GB). The smallest is 8 MB, or 32 MB for a [shared vault](#shared-vaults-windows-and-mac), which every vault made on a Mac is. `1 GB` here means 1024 MB.
 
 <img src="images/window-new-1.png" width="300" alt="Step 1: name and size">
 
@@ -61,7 +60,7 @@ On Windows this step also asks what the vault **opens on**: Windows only, or Win
 
 <img src="images/window-new-3.png" width="300" alt="Step 3: password and repeat password">
 
-The box says `CREATING` until the file is written. Vault writes the whole file, so a large vault takes much longer than a small one: 64 MB took under a second on the test PC, and a 100 GB vault writes about 1,600 times as much. The window will not close while it works.
+The box says `Creating` until the file is written. Vault writes the whole file, so a large vault takes much longer than a small one: 64 MB took under a second on the test PC, and a 100 GB vault writes about 1,600 times as much. The window will not close while it works.
 
 Command line (it asks for the folder and the password):
 
@@ -79,7 +78,7 @@ Click the locked box, type the password, and click **Turn on**.
 
 <img src="images/window-turn-on.png" width="300" alt="The Turn on dialog asking for a password">
 
-The box turns red. On Windows the vault opens in Explorer, and the first time takes longer, because Windows formats the new vault.
+The box turns coral. On Windows the vault opens in Explorer, and the first time takes longer, because Windows formats the new vault.
 
 On a Mac the vault is the folder of its name, usually `~/vvault/taxes`, and Vault asks Finder to open it. The disk is mounted so that macOS does not list it on the desktop or in the Finder sidebar.
 
@@ -97,7 +96,7 @@ An on vault in Explorer, here `documents`, shown as drive `R:`:
 
 Use the folder or drive like any other. Open, save, copy and delete files there.
 
-- **To open it again:** `···`, then **Open folder**. Do not click the red box for this: that turns the vault off.
+- **To open it again:** `···`, then **Open folder**. Do not click the coral box for this: that turns the vault off.
 - **On a Mac,** macOS may add files whose names start with `._` next to yours. You may see them on Windows.
 - **Free space:** `vvault status` shows it for vaults that are on. When the vault is full you cannot make it bigger.
 - **To move files in:** copy them, check the copies open, then delete the originals. The originals may still be in the Recycle Bin, the Bin or a backup.
@@ -113,7 +112,7 @@ vvault status
 
 First save your work and close the files. Vault does not check for open files, so unsaved changes can be lost.
 
-Then click the red box. It does not ask for the password. The folder or drive goes away. On a Mac, a vault with a file that is still open stays on and says so.
+Then click the coral box. It does not ask for the password. The folder or drive goes away. On a Mac, a vault with a file that is still open stays on and says so.
 
 Command line:
 
@@ -132,7 +131,7 @@ There are two kinds of vault. `vvault status` shows the kind in its last column.
 
 | Kind | Made by | Opens on Windows | Opens on a Mac |
 |---|---|---|---|
-| `ntfs` | Windows, unless you choose otherwise | yes | no, the window says `WINDOWS ONLY` |
+| `ntfs` | Windows, unless you choose otherwise | yes | no, the window says `Windows only` |
 | `shared` | every Mac; Windows with `--shared` or "Windows and Mac" | yes | yes |
 
 You choose the kind when you make the vault and cannot change it later. To make files from an `ntfs` vault open on a Mac, copy them into a new shared vault.
@@ -254,7 +253,7 @@ The vault protects the files inside it, not the traces that opening them leaves 
 |---|---|
 | `wrong password, or the vault header was modified` | Type it again; check Caps Lock and the keyboard language. If you are sure it is right, restore a backup. |
 | `turning a vault on needs macOS 27 or later ...` | Update macOS. |
-| `... opens only on Windows ...` or `WINDOWS ONLY` | It is an NTFS vault. Open it on Windows, or see [Shared vaults](#shared-vaults-windows-and-mac). |
+| `... opens only on Windows ...` or `Windows only` | It is an NTFS vault. Open it on Windows, or see [Shared vaults](#shared-vaults-windows-and-mac). |
 | `corrupt vault header: unknown guest filesystem 3` | A shared vault on Vault v0.4.1 or older. Update Vault. |
 | `... did not turn on: macOS could not read or write its disk ...` | On a Mac: try again. Check the disk with the vault file, and whether another account is at work. |
 | `the volume could not be mounted at its folder ...` | On a Mac: a program, maybe of another account, refuses it. Try again, or restart the Mac. |
@@ -265,7 +264,7 @@ The vault protects the files inside it, not the traces that opening them leaves 
 | `... was not turned off properly; what was left is cleaned up` | On a Mac: it is off now. Turn it on and look at what you changed last. |
 | `... is being turned on or off; try again in a moment` | Wait, then try again. |
 | `vvault-mount-guard is missing ...` or `... could have been changed by another account, so it is not run ...` | On a Mac: replace `Vault.app` with a fresh copy of your own. |
-| `the vvault service is not running ...` or `cannot reach the vvault service` | See [when something goes wrong](install.md#when-something-goes-wrong). The window then shows `STATE UNKNOWN`. |
+| `the vvault service is not running ...` or `cannot reach the vvault service` | See [when something goes wrong](install.md#when-something-goes-wrong). The window then shows `State unknown`. |
 | `only members of vvault Users and the user who installed vvault may use it` | An administrator has to [add your account](install.md#accounts-and-access). |
 | `mount folder ... is not empty` | Move the files in that folder elsewhere, then try again. |
 | `drive ... is already in use` | Unplug or disconnect whatever has the vault's letter. |
@@ -278,7 +277,7 @@ The vault protects the files inside it, not the traces that opening them leaves 
 | `not everything could be written to the vault file ...` | On a Mac: the disk with the vault file was full, failed or was unplugged. The vault is off. Make room or plug it in, turn the vault on and look at what you changed last. |
 | `its process ended before it was done ...` | On a Mac: a crash, a logout or a restart while the vault was on. The vault is on again; look at files that were open. |
 | `... vaults are on; turn one off first` | Turn one off. |
-| `the vault file is missing` or `FILE MISSING` | Put the file back (plug its disk in), or delete the vault from the list. |
+| `the vault file is missing` or `File missing` | Put the file back (plug its disk in), or delete the vault from the list. |
 | `... macOS did not let go of its disk ...` | On a Mac: the vault is off. Restart the Mac if it does not turn on again. |
 | `... the primary vault header is damaged ...` | The vault is on: copy your files out and make a new vault. |
 | `the start of the disk in this vault is damaged ...` | Nothing was changed, and your files may still be in the file. Keep it, and turn on a backup copy if you have one. If the vault never held files, delete it and create it again. |

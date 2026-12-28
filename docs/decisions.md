@@ -486,3 +486,12 @@ This adds to "Not tested" in the two entries of 2026-12-26 on shared vaults and 
 
 Why: the docs said that Windows 11 and sleep were not tested.
 
+## 2026-12-29 · the window follows the design system, tokens copied by hand
+The Vault window looks like the other apps on the design system: its colours, Bricolage Grotesque, flat rounded cards,
+pill controls, dialogs that fill the window, light only, sentence case. It stays egui, so the password stays in our own
+process memory. Colours, type and measures are copied by hand from the design system's `tokens.css` into `src/ui`; a
+value changes there first and is then copied here.
+
+Why: one source for the numbers, without a webview or a build step that reads CSS.
+
+Rejected: rebuilding the window in Tauri and React; values of its own.

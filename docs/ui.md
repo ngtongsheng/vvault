@@ -1,16 +1,29 @@
 # Components of the vault window
 
-`vvault::ui` holds square, flat egui components. See all of them, in every state, with `cargo run --example gallery`.
+`vvault::ui` holds flat, rounded egui components in the look of the design system. See all of them, in every state, with `cargo run --example gallery`.
 Call `theme::install(ctx)` before the first frame. The interface they share is in the module docs, `src/ui/mod.rs`.
 
-## Red and black
-- **Red**: something is on, the main action of a dialog, a warning or an error. Nothing else is red.
-- **Black fill**: the selected option, a done step, or the main button of a screen without a dialog.
-- Text is drawn in upper case; stored values keep their case. Dialogs and menus have a thick black border.
+## Look
+- **Light only.** White cards and grey quiet controls on an off-white page. No shadows but under a menu.
+- **Ink** is text and the main button. **Coral** is something that is on, and the ground of a whole dialog.
+- **Danger** red is for harm and errors only: delete, and notices. Nothing else is red.
+- **Rounded**: cards and blocks have large corners, small controls are pills.
+- **Type** is Bricolage Grotesque, embedded in the binary. Text is drawn as written, in sentence case.
+- **On a hue**, a control with no colour of its own is white, not grey. A container that paints coral says so with
+  `theme::on_hue(ui)`.
 
 ## Tokens
-Colours and text styles are in `ui::theme` (`Tone::Normal` is black, `Tone::Danger` red), measures in `ui::sizes`, named
-for their role. Use them instead of numbers and colours of your own.
+Colours and text styles are in `ui::theme`, measures in `ui::sizes`. Use them instead of numbers and colours of your
+own. The values are copied by hand from the design system's `tokens.css`; change them there first.
+
+| Group | Names |
+|---|---|
+| Text | `INK`, `INK_SOFT`, `INK_DISABLED`, `INK_PRESSED`, `ON_INK`, `ON_HUE`, `ON_DANGER` |
+| Grounds | `PAGE`, `SURFACE`, `NEUTRAL`, `TRACK`, `TRACK_OFF` |
+| Hues | `YELLOW`, `GREEN`, `BLUE`, `CORAL`, `CORAL_SOFT`, `CORAL_DEEP` |
+| Danger | `DANGER`, `DANGER_HOVER`, `DANGER_PRESSED`; `Tone::Danger` picks it, `Tone::Normal` is ink |
+| Space | `SPACE_8`, `SPACE_16`, `SPACE_24`, and the gaps and margins named after them |
+| Corners | `RADIUS_BAR`, `RADIUS_CONTROL`, `RADIUS_GROUP`, `RADIUS_CARD`, `RADIUS_PILL` |
 
 ![Colours, text styles and measures](images/gallery-tokens.png)
 
@@ -19,23 +32,23 @@ for their role. Use them instead of numbers and colours of your own.
 
 | Component | What it is for, and when to use it |
 |---|---|
-| `Button` | A text action. `black`: the main one. `quiet`: everything else. `danger`: deletes. `small` for a lower one. |
+| `Button` | A text action. `black`: the main one, in ink. `quiet`: everything else. `danger`: deletes. `small` for a lower pill. |
 | `IconButton` | An action shown as an `Icon`, where the meaning is obvious. The label is for screen readers. |
-| `Icon` | A small painted picture: info, minimize, close, more, folder. |
+| `Icon` | A small painted picture: minimize, close, more, folder. |
 | `Menu` | A floating list of actions on one thing. Open for as long as you call `show`. |
-| `click_area`, `focus_ring` | For a clickable control of your own: role, screen reader name and focus outline. |
+| `click_area`, `rounded_focus_ring` | For a clickable control of your own: role, screen reader name and focus outline. |
 
 ```rust
 if ui.add(Button::danger("Delete")).clicked() { delete(); }
 ui.add_enabled(ready, Button::quiet("Cancel"));
 if ui.add(IconButton::new(Icon::Close, "Close").tone(Tone::Danger)).clicked() { close(); }
-ui.add(IconButton::new(Icon::More, "More").tint(theme::WHITE));
-Icon::Folder.paint(ui.painter(), center, theme::BLACK);
+ui.add(IconButton::new(Icon::More, "More").tint(theme::ON_DANGER));
+Icon::Folder.paint(ui.painter(), center, theme::INK);
 let side = Icon::SIZE;
 let menu = Menu::new(Id::unique("menu")).item(1, "Open", Tone::Normal).item(2, "Delete", Tone::Danger);
 let picked: Option<MenuEvent<u8>> = menu.show(ui.ctx(), right_top);
 let response = click_area(ui, rect, ui.scope_id().with("tile"), Role::Button, "Open the tile");
-focus_ring(ui.painter(), rect, &response, theme::RED);
+rounded_focus_ring(ui.painter(), rect, sizes::RADIUS_CARD, &response, theme::INK);
 ```
 
 ## Inputs
@@ -82,8 +95,8 @@ day = days.show(ui).or(day);
 
 | Component | What it is for, and when to use it |
 |---|---|
-| `Alert` | A standing warning about what the action will do. |
-| `ErrorText` | Why something was just refused or failed. |
+| `Alert` | A standing warning about what the action will do, as a danger notice. |
+| `ErrorText` | Why something was just refused or failed, as a danger notice. |
 | `Caption` | The heading of a control that draws none, such as a switch. |
 
 ```rust
@@ -96,25 +109,21 @@ ui.add_space(sizes::LABEL_GAP);
 ```
 
 ## Layout
-![Title bar and dialog, page titles, info rows](images/gallery-layout.png)
+![Title bar and dialog, page titles, danger dialog](images/gallery-layout.png)
 
 | Component | What it is for, and when to use it |
 |---|---|
 | `TitleBar` | The top of a window without an OS frame, buttons on the right or, with `leading`, on the left. `brand` shows the app's logo and name. You act on a drag or a button. |
 | `Dialog` | One task over the whole window, on coral: title, scrolling body, two buttons. `step` shows "1 of 3", `danger` is for an action that destroys. Enter and Escape included. |
-| `PageTitle` | A screen's headline, with a status line; `large` for a screen about one name. |
-| `InfoRow` | A fact as label and value. Stack rows without a gap; keep values short. |
+| `PageTitle` | A screen's headline, with a status line. |
 
 ```rust
 let bar = TitleBar::new().leading((), IconButton::new(Icon::Close, "Close"));
-let bar = bar.button((), IconButton::new(Icon::Info, "About"));
+let bar = bar.button((), IconButton::new(Icon::Folder, "Open a file"));
 if let Some(TitleBarEvent::Picked(())) = bar.show(ui) { close(); }
 let dialog = Dialog::new("New item", "Cancel", "Create").step(1, 3);
 let event = dialog.show(ui, |ui| { Dialog::error(ui, error.as_deref()); Some(ui.add(TextField::new("Name", &mut name))) });
 ui.add(PageTitle::new("3 items").status("All saved", Tone::Normal));
-ui.add(PageTitle::large("About"));
-ui.add(InfoRow::new("Version", "1.0.0").first(true));
-ui.add(InfoRow::new("License", "MIT"));
 ```
 
 ## Adding a component

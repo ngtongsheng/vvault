@@ -17,7 +17,7 @@
 > **Beta.** No outside human has reviewed it, and the vault format and the command line may change before 1.0. There is no recovery key and no reset: **if you lose the password, the files are gone.** Keep backups and do not rely on it for secrets whose loss would be serious.
 
 <p align="center">
-<img src="docs/images/window-on.png" width="378" alt="The Vault window: the documents vault is on as drive R: and shown in red, photos and taxes are locked">
+<img src="docs/images/window-on.png" width="378" alt="The Vault window: the documents vault is on as drive R: and shown as a coral card, photos and taxes are locked">
 </p>
 
 ## Install
