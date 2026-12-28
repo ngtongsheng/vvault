@@ -111,12 +111,38 @@ function Restart-CrashedService([bool]$StartsItself) {
     if (-not $back) { throw 'the service did not start again in 120 s' }
 }
 
+function Get-CrashFileScript([string]$Mount, [string]$Name, [string]$File) {
+    $path = "$Mount\$File.txt"
+    if ($File -ne 'flushed') { return "[IO.File]::WriteAllText('$path', '$Name-$File')`n" }
+    return @"
+`$bytes = [Text.Encoding]::ASCII.GetBytes('$Name-$File')
+`$stream = [IO.File]::Create('$path')
+try { `$stream.Write(`$bytes, 0, `$bytes.Length); `$stream.Flush(`$true) } finally { `$stream.Dispose() }
+
+"@
+}
+
+# "<file> KEPT", "LOST" or "CHANGED" for each, in one line.
+function Get-CrashLookScript([string]$Mount, [string]$Name, [string[]]$Files) {
+    return "`$seen = foreach (`$file in '$($Files -join "','")') {
+    `$path = '$Mount\' + `$file + '.txt'
+    if (-not [IO.File]::Exists(`$path)) { `$file + ' LOST' }
+    elseif ([IO.File]::ReadAllText(`$path) -ceq ('$Name-' + `$file)) { `$file + ' KEPT' } else { `$file + ' CHANGED' }
+}
+'FILES ' + (`$seen -join ', ')"
+}
+
 # The service ends while a vault is on. The vault has to turn on again with its files, at once and after an "off", which
 # must not leave the folder as a link. $StartsItself: Windows has to start the service again, which 0.4.1 did not ask
 # for; there the test starts it, or everything after this would fail. Every kind and both ways run, whatever the ones
 # before did.
-# The file is flushed, as a program does that must not lose it: it has to be there. A second one is written without that
-# right before the kill. Windows still has it in memory, and loses it with any disk that goes away, so it is only noted.
+# What has to be there afterwards, with its content:
+#   earlier  from an "on" before this one; only where "off" comes first, so the other vaults crash in their first "on"
+#   settled  saved like most programs do, without a flush, 30 s before the kill; not on 0.4.1, to save the time
+#   flushed  as a program does that must not lose it
+# Where "on" comes first, nothing is flushed after "settled", which could take it along. Where "off" comes first,
+# "flushed" is written right before the kill.
+#   late     saved without a flush right before the kill; only noted, it may still be in Windows' memory
 function Invoke-CrashTest([pscredential]$Member, [string]$WorkRoot, [scriptblock]$RunAs, [string[]]$Kinds, [bool]$StartsItself) {
     . (Join-Path $PSScriptRoot 'volume-lookup.ps1')
     $dir = Join-Path $WorkRoot 'crash'
@@ -128,17 +154,35 @@ function Invoke-CrashTest([pscredential]$Member, [string]$WorkRoot, [scriptblock
             $mount = "$dir\home\vvault\$name"
             $target = "--mount '$mount'$(if ($kind -eq 'shared') { ' --shared' })"
             $v = Get-VaultSteps @{ Name = $name; Target = $target; Root = $mount; Size = '32M' } $dir
-            $late = "$mount\late.txt"
-            $write = @{ Name = "$name write"; Expect = 'WROTE'; Script = @"
-`$bytes = [Text.Encoding]::ASCII.GetBytes('$name-one')
-`$file = [IO.File]::Create('$mount\$name.txt')
-try { `$file.Write(`$bytes, 0, `$bytes.Length); `$file.Flush(`$true) } finally { `$file.Dispose() }
-[IO.File]::WriteAllText('$late', 'late')
-'WROTE'
-"@ }
+            $write = {
+                param([string[]]$Files)
+                $script = -join ($Files | ForEach-Object { Get-CrashFileScript $mount $name $_ })
+                return @{ Name = "$name write $($Files -join ' and ')"; Script = "$script'WROTE'"; Expect = 'WROTE' }
+            }
+            $files = @('settled', 'flushed', 'late')
+            $before = @($v.Create, $v.On)
+            if ($way -eq 'off') {
+                $files = @('earlier') + $files
+                $before += (& $write 'earlier'), $v.Off, $v.On
+            }
+            if (-not $StartsItself) {
+                $files = @($files | Where-Object { $_ -ne 'settled' })
+                $last = & $write 'flushed', 'late'
+            } elseif ($way -eq 'on') {
+                $before += & $write 'flushed', 'settled'
+                $last = & $write 'late'
+            } else {
+                $before += & $write 'settled'
+                $last = & $write 'flushed', 'late'
+            }
             $failed = $null
             try {
-                $failed = Invoke-VaultSteps $Member $RunAs $environment @($v.Create, $v.On, $write)
+                $failed = Invoke-VaultSteps $Member $RunAs $environment $before
+                if (-not $failed) {
+                    # Nothing touches the vault in this time.
+                    if ($StartsItself) { Start-Sleep -Seconds 30 }
+                    $failed = Invoke-VaultSteps $Member $RunAs $environment @($last)
+                }
                 if (-not $failed) {
                     $guid = Get-VolumeGuid $mount
                     $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -151,11 +195,14 @@ try { `$file.Write(`$bytes, 0, `$bytes.Length); `$file.Flush(`$true) } finally {
                         if (-not $failed -and $left -eq 'link') { $failed = 'off said ok and left the folder as a link' }
                     }
                     # Also after a failure: the next question is whether the vault is lost to its owner.
-                    $on = Invoke-VaultSteps $Member $RunAs $environment @($v.On, $v.Read)
+                    $on = Invoke-VaultSteps $Member $RunAs $environment @($v.On)
                     if (-not $on) {
-                        $seen = & $RunAs $Member "if ([IO.File]::Exists('$late')) { 'KEPT' } else { 'LOST' }"
-                        Write-Log "crash | $kind, first $way | the flushed file is there; the one still in Windows' memory: $(Format-Output $seen)"
-                        $on = Invoke-VaultSteps $Member $RunAs $environment @($v.Off, $v.StatusOff)
+                        $seen = Format-Output (& $RunAs $Member (Get-CrashLookScript $mount $name $files))
+                        Write-Log "crash | $kind, first $way | $seen"
+                        $gone = @($files | Where-Object { $_ -ne 'late' -and $seen -cnotmatch "\b$_ KEPT\b" })
+                        if ($gone) { $on = "not there as written: $($gone -join ', ') ($seen)" }
+                        $off = Invoke-VaultSteps $Member $RunAs $environment @($v.Off, $v.StatusOff)
+                        if ($off) { $on = "$(if ($on) { "$on; " })$off" }
                     }
                     Write-Log "crash | $kind, first $way | on, read and off after $([int]$clock.Elapsed.TotalSeconds) s: $(if ($on) { $on } else { 'ok' })"
                     if ($on) { $failed = "$(if ($failed) { "$failed; " })$on" }
@@ -168,5 +215,5 @@ try { `$file.Write(`$bytes, 0, `$bytes.Length); `$file.Flush(`$true) } finally {
         }
     }
     if ($failures) { return "FAIL $($failures -join '; ')" }
-    return "PASS the service was killed while a vault was on ($($Kinds -join ' and ')): it turned on again with the flushed file, at once and after off"
+    return "PASS the service was killed while a vault was on ($($Kinds -join ' and ')): it turned on again with its files, at once and after off"
 }

@@ -455,7 +455,7 @@ notes said, and may be needed again:
 ## 2026-12-28 · a dead link in place of the mount folder is removed
 A folder vault's folder is a link to its volume while the vault is on. `off` took away only the links that Windows lists.
 After the service was killed, or when Windows no longer listed the folder, the link stayed, `off` said ok, and every `on`
-was refused: "Cannot create a file when that file already exists". Both kinds of vault had this. The vault file was fine.
+was refused: "Cannot create a file when that file already exists". Both kinds of vault had this.
 
 Now `on` first has the service drop what an earlier run left, if the folder is such a link and the vault is not on. Then
 `on` and `off` remove the link (`src/windows/dead_mount.rs`), only if it is a mount point of a volume itself and Windows
@@ -465,9 +465,8 @@ says that there is no such volume. `off` fails if the link stays.
 - If something else is put there between the look and the removal, only an empty folder or a link can go, and only one that
   this user may delete anyway. Nothing is followed and no folder with files is removed.
 - The attack run kills the service with a vault on and turns it on again (`Invoke-CrashTest`).
-- What a program wrote but Windows had not yet sent to the vault is lost with the service, as with any disk that goes
-  away. The attack run lost a file that was written less than a second before the kill, so it now flushes the one it asks
-  for.
+- On Windows Server 2025 a file that was saved without a flush less than a second before the kill was gone afterwards, 12
+  of 12 times. Probably Windows still had it in memory; that was not measured.
 - Not tested: a power cut, which may leave the same link.
 
 Rejected: removing the link in the service, as SYSTEM would then delete at a path that a user controls.
