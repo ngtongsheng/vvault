@@ -30,7 +30,7 @@ $ProgressPreference = 'SilentlyContinue'
 Set-StrictMode -Version 2
 
 $Repository = 'ngtongsheng/vvault'
-$Commit = 'b1350f58b33c5f7ec870a730fa6a623bad6ab31a'
+$Commit = 'c4b9552d67c22e52859a49c30e4db4c7d892beed'
 $RunId = '52049588507'
 $FixedName = 'vvault-0.5.0-x86_64.msi'
 $FixedHash = '7af2a603a7154fe276ad3dc83e7a93971bce81deb5a23e4fa4a87cba3c8ee32b'
@@ -155,7 +155,7 @@ function Get-Verdict([string[]]$Lines, [int]$ExitCode, [string]$VersionBefore, [
     $failed = @($text | Where-Object { $_ -match '\] FAILED: ' } | Select-Object -Last 1)
     if ($failed) {
         $parts = @(($failed[0] -replace '^.*?\] FAILED: ', '') -split ' \| ')
-        $known = @($parts | ForEach-Object { if ($_ -match '^(RT-\d+|smoke test|old vault|hand|cleanup|restore|run aborted)') { $Matches[1] } } | Select-Object -Unique)
+        $known = @($parts | ForEach-Object { if ($_ -match '^(RT-\d+|smoke test|crash test|old vault|hand|cleanup|restore|run aborted)') { $Matches[1] } } | Select-Object -Unique)
         if (-not $known) { $known = @($parts[0]) }
         return "FAIL $($known -join ', ') (see the log)"
     }
@@ -175,6 +175,7 @@ function Get-Verdict([string[]]$Lines, [int]$ExitCode, [string]$VersionBefore, [
         if (@($text | Where-Object { $_ -match '\] RESULT fixed RT-16 SAFE:' }).Count -ne 5) { return 'FAIL RT-16 (not all 5 shared cases ran)' }
         if (@($text | Where-Object { $_ -match '\] RESULT fixed RT-08 SAFE:' }).Count -ne $again) { return 'FAIL RT-08 (not run again after the shared vaults)' }
     }
+    if ($CaseSet -ne 'None' -and -not ($text -match '\] RESULT fixed crash PASS')) { return 'FAIL crash test (it did not run)' }
     if ($WithHand) {
         if (-not ($text -match 'hand: volume filesystem=exFAT bus=iSCSI closed=True')) { return 'FAIL hand (no shared vault seen on iSCSI)' }
         if (-not ($text -match '\] RESULT hand PASS')) { return 'FAIL hand (the steps did not pass)' }
@@ -483,6 +484,7 @@ function Show-Progress {
     # shared vaults.
     foreach ($line in $new -split "\r?\n" | Where-Object { $_ -and $_ -notmatch 'service\.log:|UNCONFIRMED' }) {
         $line = $line -replace '(RESULT baseline RT-16) ERROR.*', "`$1 cannot run on $BaselineVersion, as expected"
+        $line = $line -replace '(RESULT baseline crash) FAIL.*', "`$1 $BaselineVersion has this defect, only noted"
         if ($line.Length -gt 160) { $line = $line.Substring(0, 160) + '...' }
         Write-Host "  $line" -ForegroundColor DarkGray
     }
@@ -683,13 +685,14 @@ function Invoke-SelfTest {
     Check 'guard: an unfinished run may leave the test build' ((Get-StopReason $state $false) -eq '')
 
     $good = @('[t] RESULT baseline RT-08 SAFE: x', '[t] RESULT baseline RT-16 ERROR: no --shared', '[t] hand: volume filesystem=exFAT bus=iSCSI closed=True',
-        '[t] RESULT hand PASS') + @(1..5 | ForEach-Object { '[t] RESULT fixed RT-16 SAFE: x' }) + @('[t] RESULT fixed RT-08 SAFE: x', '[t] RESULT fixed RT-08 SAFE: x', '[t] done')
+        '[t] RESULT hand PASS') + @(1..5 | ForEach-Object { '[t] RESULT fixed RT-16 SAFE: x' }) + @('[t] RESULT fixed RT-08 SAFE: x', '[t] RESULT fixed RT-08 SAFE: x', '[t] RESULT fixed crash PASS x', '[t] done')
     Check 'verdict: a good log passes' ((Get-Verdict $good 0 '0.4.1' '0.4.1' @()) -eq 'PASS')
     Check 'verdict: the failed cases are named' ((Get-Verdict ($good + '[t] FAILED: RT-16 expected SAFE, got: VULNERABLE: x | smoke test: y') 1 '0.4.1' '0.4.1' @()) -like 'FAIL RT-16, smoke test*')
     Check 'verdict: an error in the first pass fails' ((Get-Verdict (@('[t] RESULT baseline RT-09 ERROR: x') + $good) 0 '0.4.1' '0.4.1' @()) -like 'FAIL baseline RT-09')
+    Check 'verdict: the crash test must run, and its result on the released version is only noted' ((Get-Verdict @($good | Where-Object { $_ -notmatch 'crash' }) 0 '0.4.1' '0.4.1' @()) -like 'FAIL crash*' -and (Get-Verdict (@('[t] RESULT baseline crash FAIL x') + $good) 0 '0.4.1' '0.4.1' @()) -eq 'PASS')
     Check 'verdict: a missing shared case fails' ((Get-Verdict @($good | Select-Object -Skip 5) 0 '0.4.1' '0.4.1' @()) -like 'FAIL*')
     $shared = @($good | Where-Object { $_ -notmatch 'baseline|hand' })
-    $shared = @($shared | Where-Object { $_ -notmatch 'RT-08' }) + @('[t] RESULT fixed RT-08 SAFE: x', '[t] done')
+    $shared = @($shared | Where-Object { $_ -notmatch 'RT-08' }) + @('[t] RESULT fixed RT-08 SAFE: x', '[t] RESULT fixed crash PASS x', '[t] done')
     $hand = @($good | Where-Object { $_ -match 'hand|done' })
     Check 'verdict: the shared cases alone pass, and only if asked for alone' ((Get-Verdict $shared 0 '0.4.1' '0.4.1' @() 'Shared' $false) -eq 'PASS' -and (Get-Verdict $shared 0 '0.4.1' '0.4.1' @()) -like 'FAIL*' -and (Get-Verdict $shared 0 '0.4.1' '0.4.1' @() 'Shared' $true) -like 'FAIL hand*')
     Check 'verdict: the steps alone pass, and only if asked for alone' ((Get-Verdict $hand 0 '0.4.1' '0.4.1' @() 'None' $true) -eq 'PASS' -and (Get-Verdict $hand 0 '0.4.1' '0.4.1' @()) -like 'FAIL*')

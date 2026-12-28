@@ -182,23 +182,3 @@ jobs:
           path: ${{ runner.temp }}/hub
           if-no-files-found: ignore
           retention-days: 7
-
-  forgotten-folder:
-    runs-on: windows-2025
-    timeout-minutes: 25
-    defaults:
-      run:
-        shell: powershell
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: What vvault does when Windows forgets the folder of a vault
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download 52049588507 --name dist --dir "$env:RUNNER_TEMP\dist"
-          $msi = "$env:RUNNER_TEMP\dist\vvault-0.5.0-x86_64.msi"
-          if ((Get-FileHash $msi).Hash -ne '7af2a603a7154fe276ad3dc83e7a93971bce81deb5a23e4fa4a87cba3c8ee32b') { throw 'wrong checksum' }
-          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\redteam\forgotten-folder.rehearsal.ps1 -Msi $msi -Work "$env:RUNNER_TEMP\probe"
-          if ($LASTEXITCODE -ne 0) { throw 'the probe did not run' }
