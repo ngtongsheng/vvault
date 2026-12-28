@@ -75,6 +75,24 @@ impl VaultApp {
         }
     }
 
+    /// Paints the ground of the window, which a dialog turns coral up to the top edge, and the title bar on it.
+    fn show_title_bar(&self, ui: &mut egui::Ui) -> Option<title_bar::Asked> {
+        let has_dialog = self.state.has_dialog();
+        let ground = if has_dialog {
+            theme::CORAL
+        } else {
+            theme::PAGE
+        };
+        ui.painter().rect_filled(ui.max_rect(), 0.0, ground);
+        ui.scope(|ui| {
+            if has_dialog {
+                theme::on_hue(ui);
+            }
+            title_bar::show(ui)
+        })
+        .inner
+    }
+
     fn show_dialog(&mut self, ui: &mut egui::Ui, frame: &eframe::Frame) {
         let choice = match self.state.overlay_mut() {
             Some(Overlay::Prompt(prompt)) => prompt_dialog::show(ui, prompt),
@@ -134,8 +152,7 @@ impl eframe::App for VaultApp {
         }
         self.keep_open_while_creating(ui.ctx());
 
-        ui.painter().rect_filled(ui.max_rect(), 0.0, theme::PAGE);
-        match title_bar::show(ui) {
+        match self.show_title_bar(ui) {
             Some(title_bar::Asked::About) => self.state.open_about(),
             Some(title_bar::Asked::AddFile) => self.add_file(frame),
             None => {}
@@ -154,6 +171,10 @@ impl eframe::App for VaultApp {
         let has_dialog = self.state.has_dialog();
         if self.had_dialog && !has_dialog {
             dialog::forget_inputs(ui.ctx());
+        }
+        if self.had_dialog != has_dialog {
+            // This frame's title bar was painted before the dialog opened or closed.
+            ui.ctx().request_repaint();
         }
         self.had_dialog = has_dialog;
     }

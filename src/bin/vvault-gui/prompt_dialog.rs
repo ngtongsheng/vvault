@@ -21,7 +21,11 @@ pub fn show(ui: &mut Ui, prompt: &mut Prompt) -> Option<Choice> {
         ),
         _ => ("Turn on", format!("Turn on {name}"), None),
     };
-    Dialog::new(&title, "Cancel", action)
+    let mut dialog = Dialog::new(&title, "Cancel", action);
+    if prompt.action == Action::Delete {
+        dialog = dialog.danger();
+    }
+    dialog
         .show(ui, |ui| {
             let input = prompt.password.as_mut().map(|password| {
                 let id = dialog::input_id("password");

@@ -4,7 +4,7 @@ use eframe::egui::{Ui, ViewportCommand};
 use vvault::ui::theme::Tone;
 use vvault::ui::{Icon, IconButton, TitleBar, TitleBarEvent};
 
-use crate::ON_A_MAC;
+use crate::{ON_A_MAC, TITLE, logo_mark};
 
 #[derive(Clone, Copy)]
 enum Item {
@@ -25,6 +25,7 @@ pub fn show(ui: &mut Ui) -> Option<Asked> {
     let close = IconButton::new(Icon::Close, "Close").tone(Tone::Danger);
     let minimize = IconButton::new(Icon::Minimize, "Minimize");
     let bar = TitleBar::new()
+        .brand(TITLE, logo_mark::paint)
         .button(
             Item::AddFile,
             IconButton::new(Icon::Folder, "Add vault file"),

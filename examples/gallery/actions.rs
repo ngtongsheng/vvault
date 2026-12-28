@@ -55,8 +55,8 @@ impl Actions {
         ui.add(Caption::new("Menu"));
         let button = ui.add(IconButton::new(Icon::More, "More actions"));
         ui.add(Caption::new(self.picked.unwrap_or("Nothing picked")));
-        let height = 3.0 * sizes::MENU_ITEM_HEIGHT + 2.0 * sizes::RAISED_BORDER;
-        ui.add_space(height);
+        // Room for the open menu and its shadow.
+        ui.add_space(4.0 * sizes::MENU_ITEM_HEIGHT);
 
         let event = self.menu_open.then(|| {
             let right_top = pos2(button.rect.left() + sizes::MENU_WIDTH, button.rect.bottom());

@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use eframe::egui::epaint::text::{FontData, FontDefinitions, LayoutJob, TextFormat, TextWrapping};
 use eframe::egui::{
-    Color32, Context, FontFamily, FontId, Galley, Painter, Pos2, Stroke, Theme, Ui,
+    Color32, Context, FontFamily, FontId, Galley, Painter, Pos2, Shadow, Stroke, Theme, Ui,
 };
 
 use super::sizes;
@@ -29,6 +29,8 @@ pub const TRACK: Color32 = hex(0xDFE5E1);
 pub const TRACK_OFF: Color32 = hex(0xC2CCC7);
 
 pub const YELLOW: Color32 = hex(0xFFCB52);
+pub const GREEN: Color32 = hex(0x93D3BD);
+pub const BLUE: Color32 = hex(0xA9C6F5);
 pub const CORAL: Color32 = hex(0xF3B0A2);
 pub const CORAL_SOFT: Color32 = hex(0xF7C8BE);
 pub const CORAL_DEEP: Color32 = hex(0xD69B8F);
@@ -122,10 +124,11 @@ pub const TILE_TITLE: TextStyle = style(BOLD, 18.0, 22.0);
 pub const TILE_LINE: TextStyle = style(MEDIUM, 12.0, 16.0);
 pub const BUTTON: TextStyle = style(BOLD, 14.0, 20.0);
 pub const DIALOG_TITLE: TextStyle = style(EXTRABOLD, 22.0, 26.0);
-pub const DIALOG_BODY: TextStyle = style(MEDIUM, 14.0, 20.0);
 pub const LABEL: TextStyle = style(BOLD, 14.0, 20.0);
 pub const INPUT: TextStyle = style(MEDIUM, 14.0, 20.0);
-pub const ERROR: TextStyle = style(BOLD, 14.0, 20.0);
+pub const NOTICE: TextStyle = style(BOLD, 14.0, 20.0);
+/// The name of the app in its title bar.
+pub const BRAND: TextStyle = style(EXTRABOLD, 14.0, 20.0);
 pub const LEAD: TextStyle = style(MEDIUM, 18.0, 26.0);
 pub const ROW: TextStyle = style(MEDIUM, 14.0, 20.0);
 pub const SUBTITLE: TextStyle = style(BOLD, 18.0, 22.0);
@@ -173,6 +176,16 @@ impl TextStyle {
         let bottom = top_left.y + galley.size().y;
         painter.galley(top_left, galley, color);
         bottom
+    }
+}
+
+/// Under what lies on top of a screen and will go away.
+pub(super) fn float_shadow() -> Shadow {
+    Shadow {
+        offset: [0, 12],
+        blur: 32,
+        spread: 0,
+        color: INK.gamma_multiply(0.2),
     }
 }
 

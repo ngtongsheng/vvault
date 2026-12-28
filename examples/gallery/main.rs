@@ -30,7 +30,6 @@ struct Gallery {
     actions: actions::Actions,
     inputs: inputs::Inputs,
     choices: choices::Choices,
-    feedback: feedback::Feedback,
     layout: layout::Screens,
 }
 
@@ -59,7 +58,7 @@ impl eframe::App for Gallery {
                         Section::Actions => self.actions.show(ui),
                         Section::Inputs => self.inputs.show(ui),
                         Section::Choices => self.choices.show(ui),
-                        Section::Feedback => self.feedback.show(ui),
+                        Section::Feedback => feedback::show(ui),
                         Section::Layout => self.layout.show(ui),
                     });
             });

@@ -1,22 +1,17 @@
 use eframe::egui::accesskit::Role;
 use eframe::egui::{
-    Align, Event, Frame, Id, InputState, Key, Layout, Margin, Rect, Response, ScrollArea, Stroke,
-    StrokeKind, Ui, UiBuilder, Widget, pos2, vec2,
+    Event, Frame, Galley, Id, InputState, Key, Margin, Rect, Response, ScrollArea, Ui, UiBuilder,
+    UiStackInfo, pos2, vec2,
 };
 
-use super::interaction::text_block;
+use super::interaction::{allocate, describe};
 use super::{Button, ErrorText, sizes, theme};
 
-/// From the edges of the screen to the dialog.
-const OUTSET: f32 = 12.0;
-/// From the title bar to the dialog.
-const TOP_GAP: f32 = 8.0;
 /// Above and below the body.
-const BODY_PADDING: f32 = 22.0;
-const TITLE_GAP: f32 = 20.0;
-
-/// The strip, kept until the dialog knows where it goes.
-type Strip<'a> = Box<dyn FnOnce(&mut Ui) + 'a>;
+const BODY_PADDING: f32 = sizes::SPACE_16;
+const TITLE_GAP: f32 = sizes::SPACE_16;
+/// Beside the label of the button that is only as wide as its label.
+const BUTTON_PADDING: f32 = sizes::SPACE_24;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DialogEvent {
@@ -26,14 +21,15 @@ pub enum DialogEvent {
     Dismissed,
 }
 
-/// A raised frame over the screen, below the title bar: a title and a body that scrolls, an optional strip that stays
-/// in place, and two buttons. It is open for as long as the caller shows it.
+/// One task over the whole window below the title bar, on coral: a title and a body that scrolls, and two buttons that
+/// stay at the bottom. It is open for as long as the caller shows it; the caller paints the title bar's ground coral too.
 #[must_use = "call `show`"]
 pub struct Dialog<'a> {
     title: &'a str,
     secondary: &'a str,
     action: &'a str,
-    strip: Option<Strip<'a>>,
+    danger: bool,
+    step: Option<(usize, usize)>,
 }
 
 impl<'a> Dialog<'a> {
@@ -43,15 +39,20 @@ impl<'a> Dialog<'a> {
             title,
             secondary,
             action,
-            strip: None,
+            danger: false,
+            step: None,
         }
     }
 
-    /// What stands between the body and the buttons, such as a [`StepBar`](super::StepBar).
-    pub fn strip(mut self, strip: impl Widget + 'a) -> Self {
-        self.strip = Some(Box::new(move |ui| {
-            ui.add(strip);
-        }));
+    /// The action destroys something: its button is red, and the secondary one is the wide one.
+    pub fn danger(mut self) -> Self {
+        self.danger = true;
+        self
+    }
+
+    /// Where the user is in a short sequence of steps, beside the title. `current` counts from 1 to `total`.
+    pub fn step(mut self, current: usize, total: usize) -> Self {
+        self.step = Some((current, total));
         self
     }
 
@@ -79,31 +80,26 @@ impl<'a> Dialog<'a> {
         body: impl FnOnce(&mut Ui) -> Option<Response>,
     ) -> Option<DialogEvent> {
         let screen = ui.max_rect();
-        let frame = Rect::from_min_max(
-            screen.min + vec2(OUTSET, sizes::TITLE_BAR_HEIGHT + TOP_GAP),
-            screen.max - vec2(OUTSET, OUTSET),
-        );
+        let area = screen.with_min_y(screen.top() + sizes::TITLE_BAR_HEIGHT);
         let builder = UiBuilder::new()
             .id_salt(("dialog", self.title))
-            .max_rect(frame);
+            .max_rect(area)
+            // Where the body scrolls, egui fades it into this colour.
+            .ui_stack_info(UiStackInfo::default().with_frame(Frame::NONE.fill(theme::CORAL)));
         let ui = &mut ui.new_child(builder);
-        ui.painter().rect(
-            frame,
-            0.0,
-            theme::SURFACE,
-            Stroke::new(sizes::RAISED_BORDER, theme::INK),
-            StrokeKind::Inside,
-        );
-        let inner = frame.shrink(sizes::RAISED_BORDER);
-        let footer_top =
-            inner.bottom() - 2.0 * sizes::ACTION_MARGIN - sizes::ACTION_HEIGHT - sizes::LINE;
+        theme::on_hue(ui);
+        ui.painter().rect_filled(area, 0.0, theme::CORAL);
 
-        let mut area = Rect::from_min_max(inner.min, pos2(inner.right(), footer_top));
-        if let Some(strip) = self.strip {
-            area.max.y = show_strip(ui, area, strip);
-        }
-        let first = show_body(ui, area, self.title, body);
-        let chosen = show_footer(ui, inner, footer_top, self.secondary, self.action);
+        let footer = Rect::from_min_max(
+            pos2(
+                area.left() + sizes::EDGE_MARGIN,
+                area.bottom() - sizes::ACTION_MARGIN - sizes::ACTION_HEIGHT,
+            ),
+            area.max - vec2(sizes::EDGE_MARGIN, sizes::ACTION_MARGIN),
+        );
+        let above = area.with_max_y(footer.top());
+        let first = show_body(ui, above, self.title, self.step, body);
+        let chosen = show_footer(ui, footer, self.secondary, self.action, self.danger);
 
         let escaped = ui.input(|input| newly_pressed(input, Key::Escape));
         // A focused button keeps the focus and takes Enter itself; a text field lets go of it.
@@ -146,21 +142,11 @@ fn newly_pressed(input: &InputState, wanted: Key) -> bool {
     })
 }
 
-/// Draws the strip at the bottom of `area` and returns its top.
-fn show_strip(ui: &mut Ui, area: Rect, strip: Strip<'_>) -> f32 {
-    let builder = UiBuilder::new()
-        .max_rect(area.shrink2(vec2(sizes::EDGE_MARGIN, 0.0)))
-        .layout(Layout::bottom_up(Align::Min));
-    let mut below = ui.new_child(builder);
-    below.add_space(BODY_PADDING);
-    strip(&mut below);
-    below.min_rect().top()
-}
-
 fn show_body(
     ui: &mut Ui,
     area: Rect,
     title: &str,
+    step: Option<(usize, usize)>,
     body: impl FnOnce(&mut Ui) -> Option<Response>,
 ) -> Option<Response> {
     let mut body_ui = ui.new_child(UiBuilder::new().max_rect(area));
@@ -174,7 +160,7 @@ fn show_body(
             let first = Frame::NONE
                 .inner_margin(margin)
                 .show(ui, |ui| {
-                    text_block(ui, theme::DIALOG_TITLE, title, theme::INK, Role::Heading);
+                    show_title(ui, title, step);
                     ui.add_space(TITLE_GAP);
                     body(ui)
                 })
@@ -185,34 +171,80 @@ fn show_body(
         .inner
 }
 
+/// The title, and at the right end of its first line the step.
+fn show_title(ui: &mut Ui, title: &str, step: Option<(usize, usize)>) {
+    let width = ui.available_width();
+    let step = step.map(|(current, total)| {
+        let count = format!("{current} of {total}");
+        let galley = theme::LABEL.layout_line(ui.painter(), &count, theme::INK, width);
+        (galley, format!("Step {count}"))
+    });
+    let taken = step
+        .as_ref()
+        .map_or(0.0, |(count, _)| count.size().x + sizes::CONTROL_GAP);
+    let heading = theme::DIALOG_TITLE.layout(ui.painter(), title, theme::INK, width - taken);
+    let title_size = heading.size();
+    let title_baseline = baseline(&heading);
+    let rect = allocate(ui, vec2(width, title_size.y));
+    ui.painter().galley(rect.min, heading, theme::INK);
+    describe(
+        ui,
+        Rect::from_min_size(rect.min, title_size),
+        Role::Heading,
+        title,
+    );
+
+    if let Some((count, name)) = step {
+        let min = pos2(
+            rect.right() - count.size().x,
+            rect.top() + title_baseline - baseline(&count),
+        );
+        let place = Rect::from_min_size(min, count.size());
+        ui.painter().galley(min, count, theme::INK);
+        describe(ui, place, Role::Label, &name);
+    }
+}
+
+/// From the top of `galley` to the baseline of its first line.
+fn baseline(galley: &Galley) -> f32 {
+    let first = galley.rows.first();
+    first
+        .and_then(|line| Some(line.pos.y + line.glyphs.first()?.pos.y))
+        .unwrap_or_default()
+}
+
+/// The harmless button is never the smaller target beside a dangerous one.
 fn show_footer(
     ui: &mut Ui,
-    inner: Rect,
-    top: f32,
+    row: Rect,
     secondary: &str,
     action: &str,
+    danger: bool,
 ) -> Option<DialogEvent> {
-    // The line takes the first point of the footer.
-    ui.painter()
-        .hline(inner.x_range(), top + sizes::LINE / 2.0, theme::ink_line());
-
-    let left = inner.left() + sizes::EDGE_MARGIN;
-    let third = (inner.width() - 2.0 * sizes::EDGE_MARGIN - sizes::CONTROL_GAP) / 3.0;
-    let back = Rect::from_min_size(
-        pos2(left, top + sizes::LINE + sizes::ACTION_MARGIN),
-        vec2(third, sizes::ACTION_HEIGHT),
-    );
-    let go = Rect::from_min_size(
-        pos2(back.right() + sizes::CONTROL_GAP, back.top()),
-        vec2(2.0 * third, sizes::ACTION_HEIGHT),
-    );
+    let split = if danger {
+        row.right() - fitted_width(ui, action) - sizes::CONTROL_GAP
+    } else {
+        row.left() + fitted_width(ui, secondary)
+    };
+    let back = row.with_max_x(split);
+    let go = row.with_min_x(split + sizes::CONTROL_GAP);
     if ui.place(back, Button::quiet(secondary)).clicked() {
         return Some(DialogEvent::Dismissed);
     }
-    if ui.place(go, Button::danger(action)).clicked() {
+    let action = if danger {
+        Button::danger(action)
+    } else {
+        Button::black(action)
+    };
+    if ui.place(go, action).clicked() {
         return Some(DialogEvent::Confirmed);
     }
     None
+}
+
+fn fitted_width(ui: &Ui, label: &str) -> f32 {
+    let text = theme::BUTTON.layout_line(ui.painter(), label, theme::INK, f32::INFINITY);
+    text.size().x + 2.0 * BUTTON_PADDING
 }
 
 #[cfg(test)]
@@ -277,5 +309,24 @@ mod tests {
         assert_eq!(clicks, 1);
         let cancel = events(&[Key::Tab, Key::Enter], |_| None);
         assert_eq!(cancel, [DialogEvent::Dismissed]);
+    }
+
+    #[test]
+    fn screen_readers_get_the_step() {
+        let ctx = Context::default();
+        theme::install(&ctx);
+        ctx.enable_accesskit();
+        let mut output = ctx.run_ui(RawInput::default(), |ui| {
+            let dialog = Dialog::new("Title", "Cancel", "Go").step(2, 3);
+            assert_eq!(dialog.show(ui, |_| None), None);
+        });
+        let update = output.platform_output.accesskit_update.take();
+        output.drop_without_applying_deltas();
+        let nodes = update.expect("accesskit is on").nodes;
+        assert!(
+            nodes
+                .iter()
+                .any(|(_, node)| node.value() == Some("Step 2 of 3"))
+        );
     }
 }

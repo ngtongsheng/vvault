@@ -1,4 +1,4 @@
-//! Reusable egui components: square, flat, black and white with red for what matters.
+//! Reusable egui components in the look of the design system: flat, rounded, red only for harm and errors.
 //!
 //! [`theme`] holds colours and text styles, [`sizes`] holds measures. Call [`theme::install`] once before the first
 //! frame. Components know nothing about the app that uses them, and all follow one interface:
@@ -43,7 +43,6 @@ mod password_field;
 mod path_field;
 mod segmented;
 pub mod sizes;
-mod step_bar;
 mod text_field;
 pub mod theme;
 mod title_bar;
@@ -66,6 +65,5 @@ pub use password::Password;
 pub use password_field::PasswordField;
 pub use path_field::PathField;
 pub use segmented::Segmented;
-pub use step_bar::StepBar;
 pub use text_field::TextField;
 pub use title_bar::{TitleBar, TitleBarEvent};

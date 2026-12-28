@@ -1,7 +1,7 @@
 //! The "New vault" dialog, one step at a time.
 
 use eframe::egui::{Context, Response, Ui};
-use vvault::ui::{Alert, Dialog, PasswordField, StepBar, TextField, sizes};
+use vvault::ui::{Alert, Dialog, PasswordField, TextField, sizes};
 
 use crate::create_form::{CreateForm, STEPS, Step};
 use crate::dialog::{self, Choice};
@@ -20,9 +20,8 @@ pub fn show(ui: &mut Ui, form: &mut CreateForm) -> Option<Choice> {
         Step::Password => "Create",
     };
     let mut browse = false;
-    let steps = StepBar::new(form.step.number(), STEPS);
     let event = Dialog::new("New vault", secondary, action)
-        .strip(steps)
+        .step(form.step.number(), STEPS)
         .show(ui, |ui| {
             let first = match form.step {
                 Step::Name => Some(name_and_size(ui, form)),

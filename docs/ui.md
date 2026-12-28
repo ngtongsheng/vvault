@@ -22,7 +22,7 @@ for their role. Use them instead of numbers and colours of your own.
 | `Button` | A text action. `black`: the main one. `quiet`: everything else. `danger`: deletes. `small` for a lower one. |
 | `IconButton` | An action shown as an `Icon`, where the meaning is obvious. The label is for screen readers. |
 | `Icon` | A small painted picture: info, minimize, close, more, folder. |
-| `Menu` | A raised list of actions on one thing. Open for as long as you call `show`. |
+| `Menu` | A floating list of actions on one thing. Open for as long as you call `show`. |
 | `click_area`, `focus_ring` | For a clickable control of your own: role, screen reader name and focus outline. |
 
 ```rust
@@ -78,14 +78,13 @@ day = days.show(ui).or(day);
 ```
 
 ## Feedback
-![Alerts, error texts, captions and step bars](images/gallery-feedback.png)
+![Alerts, error texts and captions](images/gallery-feedback.png)
 
 | Component | What it is for, and when to use it |
 |---|---|
 | `Alert` | A standing warning about what the action will do. |
 | `ErrorText` | Why something was just refused or failed. |
 | `Caption` | The heading of a control that draws none, such as a switch. |
-| `StepBar` | Where the user is in a short sequence of steps. |
 
 ```rust
 ui.add(Alert::new("This cannot be undone."));
@@ -94,8 +93,6 @@ ui.add(ErrorText::new("The name is already taken."));
 if let Some(reason) = &error { ui.add(ErrorText::new(reason)); }
 ui.add(Caption::new("View"));
 ui.add_space(sizes::LABEL_GAP);
-ui.add(StepBar::new(2, 3));
-ui.add(StepBar::new(step, STEPS));
 ```
 
 ## Layout
@@ -103,8 +100,8 @@ ui.add(StepBar::new(step, STEPS));
 
 | Component | What it is for, and when to use it |
 |---|---|
-| `TitleBar` | The top of a window without an OS frame, buttons on the right or, with `leading`, on the left. You act on a drag or a button. |
-| `Dialog` | One task over the screen: title, scrolling body, optional strip, two buttons. Enter and Escape included. |
+| `TitleBar` | The top of a window without an OS frame, buttons on the right or, with `leading`, on the left. `brand` shows the app's logo and name. You act on a drag or a button. |
+| `Dialog` | One task over the whole window, on coral: title, scrolling body, two buttons. `step` shows "1 of 3", `danger` is for an action that destroys. Enter and Escape included. |
 | `PageTitle` | A screen's headline, with a status line; `large` for a screen about one name. |
 | `InfoRow` | A fact as label and value. Stack rows without a gap; keep values short. |
 
@@ -112,7 +109,7 @@ ui.add(StepBar::new(step, STEPS));
 let bar = TitleBar::new().leading((), IconButton::new(Icon::Close, "Close"));
 let bar = bar.button((), IconButton::new(Icon::Info, "About"));
 if let Some(TitleBarEvent::Picked(())) = bar.show(ui) { close(); }
-let dialog = Dialog::new("New item", "Cancel", "Create").strip(StepBar::new(1, 3));
+let dialog = Dialog::new("New item", "Cancel", "Create").step(1, 3);
 let event = dialog.show(ui, |ui| { Dialog::error(ui, error.as_deref()); Some(ui.add(TextField::new("Name", &mut name))) });
 ui.add(PageTitle::new("3 items").status("All saved", Tone::Normal));
 ui.add(PageTitle::large("About"));

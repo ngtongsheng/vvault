@@ -1,14 +1,22 @@
-use eframe::egui::{Rect, Sense, Ui, pos2, vec2};
+use eframe::egui::{Painter, Rect, Sense, Ui, Vec2, pos2, vec2};
 
-use super::{IconButton, sizes};
+use super::{IconButton, sizes, theme};
 
-/// From the right edge of the screen to the last button.
-const EDGE: f32 = 6.0;
+/// From the edges of the screen to the buttons.
+const EDGE: f32 = sizes::SPACE_8;
+const MARK_SIZE: f32 = 24.0;
+const MARK_GAP: f32 = sizes::SPACE_8;
+
+struct Brand<'a> {
+    name: &'a str,
+    mark: fn(&Painter, Rect),
+}
 
 /// The bar at the top of a window without an OS frame, with the caller's buttons on the right, and on the left those
-/// that a system keeps there.
+/// that a system keeps there, then the app's mark and name. It has no ground of its own.
 #[must_use = "call `show`"]
 pub struct TitleBar<'a, T> {
+    brand: Option<Brand<'a>>,
     leading: Vec<(T, IconButton<'a>)>,
     buttons: Vec<(T, IconButton<'a>)>,
 }
@@ -23,6 +31,7 @@ pub enum TitleBarEvent<T> {
 impl<T> Default for TitleBar<'_, T> {
     fn default() -> Self {
         Self {
+            brand: None,
             leading: Vec::new(),
             buttons: Vec::new(),
         }
@@ -32,6 +41,12 @@ impl<T> Default for TitleBar<'_, T> {
 impl<'a, T> TitleBar<'a, T> {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The app's name, after its logo, which `mark` paints in the square it is given.
+    pub fn brand(mut self, name: &'a str, mark: fn(&Painter, Rect)) -> Self {
+        self.brand = Some(Brand { name, mark });
+        self
     }
 
     /// Adds a button, to the right of those before it, that reports `value` when clicked.
@@ -54,6 +69,12 @@ impl<'a, T> TitleBar<'a, T> {
         let drag = ui.interact(bar, ui.scope_id().with("title-bar"), Sense::DRAG);
         let mut event = drag.drag_started().then_some(TitleBarEvent::DragStarted);
 
+        if let Some(brand) = self.brand {
+            let leading = self.leading.len() as f32 * sizes::ICON_BUTTON.x;
+            let left = bar.left() + EDGE + leading + sizes::SPACE_8;
+            show_brand(ui, bar, left, &brand);
+        }
+
         let count = self.buttons.len();
         let left = self.leading.into_iter().enumerate().map(|(index, placed)| {
             let x = bar.left() + EDGE + (index as f32 + 0.5) * sizes::ICON_BUTTON.x;
@@ -74,4 +95,15 @@ impl<'a, T> TitleBar<'a, T> {
         }
         event
     }
+}
+
+fn show_brand(ui: &Ui, bar: Rect, left: f32, brand: &Brand<'_>) {
+    let painter = ui.painter();
+    let center = pos2(left + MARK_SIZE / 2.0, bar.center().y);
+    let mark = Rect::from_center_size(center, Vec2::splat(MARK_SIZE));
+    (brand.mark)(painter, mark);
+    let room = bar.right() - mark.right() - MARK_GAP;
+    let name = theme::BRAND.layout_line(painter, brand.name, theme::INK, room);
+    let top = bar.center().y - name.size().y / 2.0;
+    painter.galley(pos2(mark.right() + MARK_GAP, top), name, theme::INK);
 }

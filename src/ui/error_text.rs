@@ -1,10 +1,9 @@
 use eframe::egui::accesskit::Role;
 use eframe::egui::{Response, Ui, Widget};
 
-use super::interaction::text_block;
-use super::theme;
+use super::alert::danger_notice;
 
-/// Why something was refused or failed, in red.
+/// Why something was refused or failed: a danger notice that screen readers announce.
 #[must_use = "add it with `ui.add`"]
 pub struct ErrorText<'a> {
     text: &'a str,
@@ -18,6 +17,6 @@ impl<'a> ErrorText<'a> {
 
 impl Widget for ErrorText<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
-        text_block(ui, theme::ERROR, self.text, theme::DANGER, Role::Alert)
+        danger_notice(ui, self.text, Role::Alert)
     }
 }

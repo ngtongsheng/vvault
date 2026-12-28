@@ -8,6 +8,7 @@ mod create_form;
 mod dialog;
 mod drive_letters;
 mod location_field;
+mod logo_mark;
 mod main_screen;
 mod prompt_dialog;
 mod shortcuts;

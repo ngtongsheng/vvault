@@ -1,16 +1,17 @@
 //! The dialog, the title bar, page titles and info rows.
 
-use eframe::egui::{Id, StrokeKind, Ui, UiBuilder, vec2};
+use eframe::egui::{Id, Painter, Rect, Ui, UiBuilder, vec2};
 use vvault::ui::theme::{self, Tone};
 use vvault::ui::{
-    Alert, Caption, Dialog, DialogEvent, Icon, IconButton, InfoRow, PageTitle, StepBar, TextField,
-    TitleBar, TitleBarEvent, forget_input, sizes,
+    Alert, Caption, Dialog, DialogEvent, Icon, IconButton, InfoRow, PageTitle, TextField, TitleBar,
+    TitleBarEvent, forget_input, sizes,
 };
 
 use crate::side_by_side;
 
 /// The height of the small screen that holds the title bar and the dialog.
 const SCREEN_HEIGHT: f32 = 500.0;
+const DANGER_SCREEN_HEIGHT: f32 = 270.0;
 const STEPS: usize = 3;
 
 pub struct Screens {
@@ -39,19 +40,20 @@ impl Screens {
             |ui| {
                 page_titles(ui);
                 info_rows(ui);
+                danger_dialog(ui);
             },
         );
     }
 
-    /// A small window: the title bar, and below it a dialog with a strip.
+    /// A small window: the title bar, and below it a dialog with steps.
     fn screen(&mut self, ui: &mut Ui) {
         ui.add(Caption::new("Title bar and dialog"));
         ui.add(Caption::new(self.last_event));
         let size = vec2(ui.available_width(), SCREEN_HEIGHT);
         let screen = ui.allocate_space(size).1;
-        ui.painter()
-            .rect_stroke(screen, 0.0, theme::ink_line(), StrokeKind::Inside);
+        ui.painter().rect_filled(screen, 0.0, theme::CORAL);
         ui.scope_builder(UiBuilder::new().max_rect(screen), |ui| {
+            theme::on_hue(ui);
             self.title_bar(ui);
             self.dialog(ui);
         });
@@ -60,6 +62,7 @@ impl Screens {
     fn title_bar(&mut self, ui: &mut Ui) {
         let close = IconButton::new(Icon::Close, "Close window").tone(Tone::Danger);
         let event = TitleBar::new()
+            .brand("Gallery", sample_mark)
             .leading(
                 "Picked: folder",
                 IconButton::new(Icon::Folder, "Open a file"),
@@ -83,7 +86,7 @@ impl Screens {
         let action = if self.step == STEPS { "Create" } else { "Next" };
         let id = Id::unique("gallery-dialog-name");
         let event = Dialog::new("New item", back, action)
-            .strip(StepBar::new(self.step, STEPS))
+            .step(self.step, STEPS)
             .show(ui, |ui| {
                 let field = ui.add(TextField::new("Item name", &mut self.name).id(id));
                 if field.changed() {
@@ -113,6 +116,28 @@ impl Screens {
             None => {}
         }
     }
+}
+
+/// An app paints its logo here.
+fn sample_mark(painter: &Painter, square: Rect) {
+    painter.circle_filled(square.center(), square.width() / 2.0, theme::INK);
+}
+
+/// The dialog of an action that destroys something. It takes no input here.
+fn danger_dialog(ui: &mut Ui) {
+    ui.add_space(sizes::FIELD_GAP);
+    ui.add(Caption::new("Danger dialog"));
+    let size = vec2(ui.available_width(), DANGER_SCREEN_HEIGHT);
+    let screen = ui.allocate_space(size).1;
+    ui.painter().rect_filled(screen, 0.0, theme::CORAL);
+    ui.scope_builder(UiBuilder::new().max_rect(screen), |ui| {
+        let _ = Dialog::new("Remove item?", "Keep", "Remove")
+            .danger()
+            .show(ui, |ui| {
+                ui.add(Alert::new("The item is gone for good."));
+                None
+            });
+    });
 }
 
 fn page_titles(ui: &mut Ui) {

@@ -23,8 +23,6 @@ pub const RADIUS_PILL: f32 = 999.0;
 pub const LINE: f32 = 1.0;
 /// The outline of a hovered or focused control.
 pub const STRONG_LINE: f32 = 2.0;
-/// The border of what lies on top of a screen: dialogs and menus.
-pub const RAISED_BORDER: f32 = 4.0;
 
 /// From the edge of a screen or dialog to its content.
 pub const EDGE_MARGIN: f32 = SPACE_16;
@@ -43,7 +41,7 @@ pub const PART_GAP: f32 = SPACE_8;
 /// Between a field's outline and its text.
 pub const FIELD_PADDING: f32 = SPACE_16;
 
-pub const TITLE_BAR_HEIGHT: f32 = 40.0;
+pub const TITLE_BAR_HEIGHT: f32 = 48.0;
 /// The main buttons of a screen or dialog.
 pub const ACTION_HEIGHT: f32 = 44.0;
 /// A button that is not one of the main ones.
@@ -54,6 +52,10 @@ pub const SWITCH_HEIGHT: f32 = 44.0;
 pub const OPTION_HEIGHT: f32 = 44.0;
 /// Between the cells of an option grid.
 pub const OPTION_GAP: f32 = SPACE_8;
-pub const MENU_ITEM_HEIGHT: f32 = 48.0;
-pub const MENU_WIDTH: f32 = 164.0;
+pub const MENU_ITEM_HEIGHT: f32 = 40.0;
+/// Between the rows of a menu.
+pub const MENU_GAP: f32 = 4.0;
+/// From the edge of a menu to its rows.
+pub const MENU_PADDING: f32 = SPACE_8;
+pub const MENU_WIDTH: f32 = 160.0;
 pub const ICON_BUTTON: Vec2 = vec2(34.0, 36.0);

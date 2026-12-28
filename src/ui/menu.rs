@@ -1,17 +1,11 @@
 use eframe::egui::accesskit::Role;
-use eframe::egui::{
-    Area, Context, Id, Key, Order, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, UiKind, pos2, vec2,
-};
+use eframe::egui::{Area, Context, Id, Key, Order, Pos2, Rect, Sense, Ui, UiKind, pos2, vec2};
 
-use super::interaction::{click_area, focus_ring};
+use super::interaction::{click_area, rounded_focus_ring};
 use super::sizes;
 use super::theme::{self, Tone};
 
 const TEXT_PADDING: f32 = 12.0;
-/// The bar at the left of the item under the pointer.
-const HOVER_BAR: f32 = 2.0;
-/// Keeps the focus ring within the item.
-const RING_INSET: f32 = 4.0;
 
 struct Item<'a, T> {
     value: T,
@@ -19,7 +13,7 @@ struct Item<'a, T> {
     tone: Tone,
 }
 
-/// A raised list of actions. It is open for as long as the caller shows it.
+/// A floating list of actions. It is open for as long as the caller shows it.
 #[must_use = "call `show`"]
 pub struct Menu<'a, T> {
     id: Id,
@@ -63,22 +57,20 @@ impl<'a, T> Menu<'a, T> {
 }
 
 fn show_items<T>(ui: &mut Ui, items: Vec<Item<'_, T>>) -> Option<T> {
-    let height = items.len() as f32 * sizes::MENU_ITEM_HEIGHT + 2.0 * sizes::RAISED_BORDER;
+    let count = items.len() as f32;
+    let height = count * (sizes::MENU_ITEM_HEIGHT + sizes::MENU_GAP) - sizes::MENU_GAP
+        + 2.0 * sizes::MENU_PADDING;
     let (frame, _) = ui.allocate_exact_size(vec2(sizes::MENU_WIDTH, height), Sense::hover());
-    ui.painter().rect(
-        frame,
-        0.0,
-        theme::SURFACE,
-        Stroke::new(sizes::RAISED_BORDER, theme::INK),
-        StrokeKind::Inside,
-    );
-    let inner = frame.shrink(sizes::RAISED_BORDER);
+    let painter = ui.painter();
+    painter.add(theme::float_shadow().as_shape(frame, sizes::RADIUS_GROUP));
+    painter.rect_filled(frame, sizes::RADIUS_GROUP, theme::SURFACE);
+    let inner = frame.shrink(sizes::MENU_PADDING);
     let mut picked = None;
     let mut top = inner.top();
     for item in items {
         let size = vec2(inner.width(), sizes::MENU_ITEM_HEIGHT);
         let rect = Rect::from_min_size(pos2(inner.left(), top), size);
-        top = rect.bottom();
+        top = rect.bottom() + sizes::MENU_GAP;
         if show_item(ui, rect, item.label, item.tone) {
             picked = Some(item.value);
         }
@@ -89,16 +81,20 @@ fn show_items<T>(ui: &mut Ui, items: Vec<Item<'_, T>>) -> Option<T> {
 fn show_item(ui: &Ui, rect: Rect, label: &str, tone: Tone) -> bool {
     let response = click_area(ui, rect, ui.scope_id().with(label), Role::MenuItem, label);
     let painter = ui.painter();
+    if response.hovered() {
+        let fill = if response.is_pointer_button_down_on() {
+            theme::TRACK
+        } else {
+            theme::NEUTRAL
+        };
+        painter.rect_filled(rect, sizes::RADIUS_CONTROL, fill);
+    }
     let color = tone.color();
     let galley =
         theme::BUTTON.layout_line(painter, label, color, rect.width() - 2.0 * TEXT_PADDING);
     let text_top = rect.center().y - galley.size().y / 2.0;
     painter.galley(pos2(rect.left() + TEXT_PADDING, text_top), galley, color);
-    if response.hovered() {
-        let bar = Rect::from_min_size(rect.min, vec2(HOVER_BAR, rect.height()));
-        painter.rect_filled(bar, 0.0, color);
-    }
-    focus_ring(painter, rect.shrink(RING_INSET), &response, theme::DANGER);
+    rounded_focus_ring(painter, rect, sizes::RADIUS_CONTROL, &response, theme::INK);
     response.clicked()
 }
 
@@ -142,8 +138,8 @@ mod tests {
         for _ in 0..2 {
             assert_eq!(frame(&ctx, vec![]), None);
         }
-        let first = pos2(200.0, 100.0 + sizes::RAISED_BORDER + 10.0);
-        let second = first + vec2(0.0, sizes::MENU_ITEM_HEIGHT);
+        let first = pos2(200.0, 100.0 + sizes::MENU_PADDING + 10.0);
+        let second = first + vec2(0.0, sizes::MENU_ITEM_HEIGHT + sizes::MENU_GAP);
         assert_eq!(click(&ctx, first), Some(MenuEvent::Picked(1)));
         assert_eq!(click(&ctx, second), Some(MenuEvent::Picked(2)));
         assert_eq!(click(&ctx, pos2(20.0, 20.0)), Some(MenuEvent::Dismissed));
