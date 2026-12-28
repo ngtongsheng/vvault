@@ -29,14 +29,16 @@ function Invoke-VaultSteps([pscredential]$Member, [scriptblock]$RunAs, [string]$
     return $null
 }
 
-# The command lines of one test vault. $Vault: Name, Target (create's --mount or --drive part), Root (where it shows).
+# The command lines of one test vault. $Vault: Name, Target (create's --mount or --drive part), Root (where it shows), and
+# Size if it is not 8M.
 function Get-VaultSteps([hashtable]$Vault, [string]$Dir) {
     $name = $Vault.Name
+    $size = $(if ($Vault.Size) { $Vault.Size } else { '8M' })
     $pw = "'dummy-pass' | & '$Exe'"
     # Not Join-Path: it refuses a drive letter that is not there yet.
     $file = [IO.Path]::Combine($Vault.Root, "$name.txt")
     return @{
-        Create = @{ Name = "$name create"; Script = "$pw create $name --size 8M --quick --path '$Dir\$name.rsv' $($Vault.Target) --password-stdin --json"; Expect = '"ok":true' }
+        Create = @{ Name = "$name create"; Script = "$pw create $name --size $size --quick --path '$Dir\$name.rsv' $($Vault.Target) --password-stdin --json"; Expect = '"ok":true' }
         On = @{ Name = "$name on"; Script = "$pw on $name --password-stdin --json"; Expect = '"ok":true' }
         Write = @{ Name = "$name write"; Script = "[IO.File]::WriteAllText('$file', '$name-one'); 'WROTE'"; Expect = 'WROTE' }
         Read = @{ Name = "$name read"; Script = "[IO.File]::ReadAllText('$file')"; Expect = "$name-one" }
@@ -91,4 +93,58 @@ function Invoke-OldVaultTest([ValidateSet('Create', 'Open')][string]$Phase, [psc
     if ($failures) { return "FAIL $($failures -join ' | ')" }
     if ($Phase -eq 'Create') { return "PASS made as a folder and as drive $($Letter):, written, off" }
     return "PASS the baseline's vaults opened as a folder and as drive $($Letter):, read back, off"
+}
+
+# Ends the service as a crash does and waits until Windows has started it again.
+function Restart-CrashedService {
+    $old = (Get-CimInstance Win32_Service -Filter "Name='vvault'").ProcessId
+    Stop-Process -Id $old -Force
+    $back = Wait-Until -Seconds 120 -Condition {
+        (Get-CimInstance Win32_Service -Filter "Name='vvault'").ProcessId -notin $old, 0 -and
+        [IO.Directory]::GetFiles('\\.\pipe\') -contains '\\.\pipe\vvault'
+    }
+    if (-not $back) { throw 'the service did not start again in 120 s' }
+}
+
+# The service ends while a vault is on. The vault has to turn on again with its files, at once and after an "off", which
+# must not leave the folder as a link. Every kind and both ways run, whatever the ones before did.
+function Invoke-CrashTest([pscredential]$Member, [string]$WorkRoot, [scriptblock]$RunAs, [string[]]$Kinds) {
+    . (Join-Path $PSScriptRoot 'volume-lookup.ps1')
+    $dir = Join-Path $WorkRoot 'crash'
+    $environment = Get-VaultEnvironment $dir
+    $failures = @()
+    foreach ($kind in $Kinds) {
+        foreach ($way in 'on', 'off') {
+            $name = "crash$kind$way"
+            $mount = "$dir\home\vvault\$name"
+            $target = "--mount '$mount'$(if ($kind -eq 'shared') { ' --shared' })"
+            $v = Get-VaultSteps @{ Name = $name; Target = $target; Root = $mount; Size = '32M' } $dir
+            $failed = $null
+            try {
+                $failed = Invoke-VaultSteps $Member $RunAs $environment @($v.Create, $v.On, $v.Write)
+                if (-not $failed) {
+                    $guid = Get-VolumeGuid $mount
+                    $clock = [Diagnostics.Stopwatch]::StartNew()
+                    Restart-CrashedService
+                    Write-Log "crash | $kind, first $way | the service runs again after $([int]$clock.Elapsed.TotalSeconds) s; the folder is a: $(Get-FolderKind $mount)"
+                    if ($way -eq 'off') {
+                        $failed = Invoke-VaultSteps $Member $RunAs $environment @($v.Off)
+                        $left = Get-FolderKind $mount
+                        Write-Log "crash | $kind, first $way | off after $([int]$clock.Elapsed.TotalSeconds) s, volume $guid; the folder is a: $left"
+                        if (-not $failed -and $left -eq 'link') { $failed = 'off said ok and left the folder as a link' }
+                    }
+                    # Also after a failure: the next question is whether the vault is lost to its owner.
+                    $on = Invoke-VaultSteps $Member $RunAs $environment @($v.On, $v.Read, $v.Off, $v.StatusOff)
+                    Write-Log "crash | $kind, first $way | on, read and off after $([int]$clock.Elapsed.TotalSeconds) s: $(if ($on) { $on } else { 'ok' })"
+                    if ($on) { $failed = "$(if ($failed) { "$failed; " })$on" }
+                }
+            } catch { $failed = $_.Exception.Message }
+            if ($failed) { $failures += "$kind, first $($way): $failed" }
+            foreach ($tail in $v.Off, $v.Delete) { try { [void](& $RunAs $Member ($environment + "`n" + $tail.Script)) } catch {} }
+            # A link that is left would keep the work folder from being removed. Never with what is behind it.
+            if ((Get-FolderKind $mount) -eq 'link') { try { [IO.Directory]::Delete($mount) } catch { Write-Log "crash | a link is left: $($_.Exception.Message)" } }
+        }
+    }
+    if ($failures) { return "FAIL $($failures -join '; ')" }
+    return "PASS the service was killed while a vault was on ($($Kinds -join ' and ')): it turned on again with its file, at once and after off"
 }

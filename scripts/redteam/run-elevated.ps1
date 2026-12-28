@@ -10,7 +10,7 @@
 #              and installs the baseline MSI if there was an install before that run.
 #   -HandFolder    before the cases, installs the fixed build and waits while a person tries it (hand-test.ps1);
 #                  -HandOwnerPid is the program that guides them.
-#   -CaseSet   Shared: only RT-16, RT-08 after it and the smoke test, on the fixed build. None: only the person's steps.
+#   -CaseSet   Shared: only RT-16, RT-08 after it, the smoke and the crash test, on the fixed build. None: only the person's steps.
 #   -ServiceLogs   keeps a copy of each build's service log in this folder, as the uninstall removes it.
 param(
     [string]$BaselineMsi = 'target\redteam\baseline.msi',
@@ -635,6 +635,10 @@ function Invoke-Build([string]$Label, [string]$Msi, [object[]]$Cases, [pscredent
         $smoke = Invoke-SmokeTest $Members[0] $WorkRoot $runAs
         Write-Log "RESULT fixed smoke $smoke"
     }
+    # Released versions up to 0.4.1 may fail it, which is only noted.
+    $kinds = $(if ($Label -eq 'fixed') { 'shared', 'ntfs' } else { 'ntfs' })
+    $crash = Invoke-CrashTest $Members[0] $WorkRoot $runAs $kinds
+    Write-Log "RESULT $Label crash $crash"
     $old = 'PASS not asked for'
     if ($CaseSet -eq 'All') {
         $old = Invoke-OldVaultTest $phase $Members[0] $WorkRoot $runAs $Letter
@@ -642,7 +646,7 @@ function Invoke-Build([string]$Label, [string]$Msi, [object[]]$Cases, [pscredent
     }
     Stop-LeftoverVaults $Members $WorkRoot
     Uninstall-Build $Msi $Label
-    return [pscustomobject]@{ Results = $results; Smoke = $smoke; OldVault = $old }
+    return [pscustomobject]@{ Results = $results; Smoke = $smoke; Crash = $crash; OldVault = $old }
 }
 
 # Runs the cases on the baseline and then on the fixed build. Returns the failures.
@@ -678,6 +682,7 @@ function Invoke-Cases([object[]]$Cases) {
         if ($result.Output -notmatch ('^' + $result.Expect + ':')) { $failures += "$($result.Name) expected $($result.Expect), got: $($result.Output)" }
     }
     if ($fixed.Smoke -notmatch '^PASS') { $failures += "smoke test: $($fixed.Smoke)" }
+    if ($fixed.Crash -notmatch '^PASS') { $failures += "crash test: $($fixed.Crash)" }
     if ($fixed.OldVault -notmatch '^PASS') { $failures += "old vault: $($fixed.OldVault)" }
     return $failures
 }
