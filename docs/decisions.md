@@ -156,6 +156,7 @@ going back keeps what was typed. Rejected: one long dialog.
 The size is a whole number plus `MB`, `GB` or `TB`, at least 8 MB. They are the units the command line calls `M`, `G` and
 `T`, so `1 GB` in the window is `--size 1G` (1024 MB), and the size shown on a vault's box is the number that was typed.
 Rejected: decimal units, which would make the window and the command line disagree; free text such as `64M`.
+Replaced by: 2026-12-29, the window offers MB and GB only; the command line keeps `T`, and a bigger vault is typed in GB (filling 1 TB with random data is very slow).
 
 ## 2026-12-24 · service gaps closed after the second review
 What changed in behaviour with the batch A fixes (record and reasons per finding in `docs/redteam.md`):

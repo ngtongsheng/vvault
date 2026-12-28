@@ -24,6 +24,7 @@ Vault is a beta. **If you lose a password, the files in that vault are gone.** K
 A vault is one file, named like `taxes.rsv`. While it is **on**, you see it as a normal folder or drive. While it is **off** (locked), only the file is left, and it cannot be read without the password.
 
 **The window:** open "Vault" from the Start menu, or on a Mac from Applications.
+
 <img src="images/window-locked.png" width="300" alt="The Vault window with three locked vaults">
 
 Each box is one vault. Click the box to turn the vault on or off. The `···` button opens its menu. The folder button in the title bar adds a vault file that you already have.
