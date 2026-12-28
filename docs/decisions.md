@@ -451,3 +451,20 @@ notes said, and may be needed again:
   486 MB/s read, perhaps from the cache of the vault file. An ordinary image: about 1 GB/s written, 2 GB/s read.
 - Time stamps: Windows' times show the same on the Mac. A Mac at UTC+8 stored its own with an offset of -8 h, which is
   the same moment; that Windows shows those right has not been looked at.
+
+## 2026-12-28 · a dead link in place of the mount folder is removed
+A folder vault's folder is a link to its volume while the vault is on. `off` took away only the links that Windows lists.
+After the service was killed, or when Windows no longer listed the folder, the link stayed, `off` said ok, and every `on`
+was refused: "Cannot create a file when that file already exists". Both kinds of vault had this; no file was lost.
+
+Now `on` first has the service drop what an earlier run left, if the folder is such a link and the vault is not on. Then
+`on` and `off` remove the link (`src/windows/dead_mount.rs`), only if it is a mount point of a volume itself and Windows
+says that there is no such volume. `off` fails if the link stays.
+
+- This runs as the user. The service still refuses every link in the mount folder's path (RT-11).
+- If something else is put there between the look and the removal, only an empty folder or a link can go, and only one that
+  this user may delete anyway. Nothing is followed and no folder with files is removed.
+- The attack run kills the service with a vault on and turns it on again (`Invoke-CrashTest`).
+- Not tested: a power cut, which may leave the same link.
+
+Rejected: removing the link in the service, as SYSTEM would then delete at a path that a user controls.

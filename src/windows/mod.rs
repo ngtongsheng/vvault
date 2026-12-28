@@ -4,6 +4,7 @@ mod attachments;
 mod automount;
 mod client_account;
 mod closed_volume;
+mod dead_mount;
 mod device_list;
 mod explorer;
 mod fresh_volume;

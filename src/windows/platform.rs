@@ -7,6 +7,7 @@ use zeroize::Zeroizing;
 
 use crate::ops::OnVault;
 use crate::registry::VaultEntry;
+use crate::windows::dead_mount;
 use crate::windows::explorer;
 use crate::windows::ipc::{self, Request, Response};
 use crate::windows::mount::{self, AccessPath};
@@ -56,7 +57,8 @@ pub fn clean_up(_entry: &VaultEntry) -> Result<(), Error> {
     Ok(())
 }
 
-/// Whether `entry` can turn on: the service runs and the mount folder is empty.
+/// Whether `entry` can turn on: the service runs and the mount folder is empty. What an earlier run of the service left of
+/// a vault that is off is cleaned up first.
 pub fn check_on(entry: &VaultEntry) -> Result<(), Error> {
     if service::service_pid()?.is_none() {
         return Err(Error::new(
@@ -65,6 +67,12 @@ pub fn check_on(entry: &VaultEntry) -> Result<(), Error> {
         ));
     }
     if entry.drive.is_none() {
+        if dead_mount::is_volume_link(&entry.mount)
+            && !on_vaults()?.iter().any(|vault| vault.name == entry.name)
+        {
+            // Its volume goes only once the service has dropped the connection.
+            turn_off(entry)?;
+        }
         // Created here, as the user, so the folder is the user's; the service only checks it.
         mount::ensure_empty_folder(&entry.mount)?;
     }
@@ -86,11 +94,18 @@ pub fn turn_on(
     Ok(reply_message(ipc::request(&request)?))
 }
 
-/// Asks the service to turn the vault off, and returns its message.
+/// Asks the service to turn the vault off, and returns its message. Fails if the mount folder stays a link to a volume,
+/// which would keep the vault off.
 pub fn turn_off(entry: &VaultEntry) -> Result<String, Error> {
-    reply_message(ipc::request(&Request::Off {
+    let message = reply_message(ipc::request(&Request::Off {
         name: entry.name.clone(),
-    })?)
+    })?)?;
+    if entry.drive.is_none() {
+        dead_mount::remove(&entry.mount).map_err(|e| {
+            Error::other(format!("{message}, but its folder was not cleaned up: {e}"))
+        })?;
+    }
+    Ok(message)
 }
 
 pub fn on_vaults() -> Result<Vec<OnVault>, Error> {
