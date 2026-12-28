@@ -96,6 +96,15 @@ function Get-Setting {
     return "$(Get-ItemProperty $storageKey | Select-Object Hotplug* | ConvertTo-Json -Compress) marks: $($marks -join ',')"
 }
 
+# The same for the log. The list is bytes that hold the owner's account number, so only a checksum of it.
+function Format-Setting([string]$Setting) {
+    return [regex]::Replace($Setting, '\[[\d,]*\]', {
+        param($list)
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try { '"list ' + [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::ASCII.GetBytes($list.Value)), 0, 4) + '"' } finally { $sha.Dispose() }
+    })
+}
+
 function Get-List($Volume) { return [IO.File]::GetAccessControl($Volume.Guid).Sddl }
 
 function Test-Closed($Volume) {

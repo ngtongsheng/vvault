@@ -49,7 +49,7 @@ foreach (`$line in [IO.File]::ReadAllLines('$hashList')) {
     Invoke-Vault "on $name --password-stdin"
     $kept = (Invoke-Owner "foreach (`$folder in '$mount', '$ntfsMount') { [IO.File]::ReadAllText(`"`$folder\written.txt`") }`n$compare") -replace '\s+', ' '
     if ($kept -ne 'on Windows on Windows SAME SAME SAME SAME') { return "ERROR: after off and on: $kept" }
-    if ((Get-Setting) -ne $before) { return "ERROR: the setting for new volumes is $(Get-Setting), and was $before" }
+    if ((Get-Setting) -ne $before) { return "ERROR: the setting for new volumes is $(Format-Setting (Get-Setting)), and was $(Format-Setting $before)" }
 
     $spy = "foreach (`$folder in '$((Get-VaultVolume $mount).Guid)', '$((Get-VaultVolume $ntfsMount).Guid)') { foreach (`$file in 'hello.txt', 'written.txt') { try { [void][IO.File]::ReadAllText(`"`$folder\`$file`"); 'YES' } catch [UnauthorizedAccessException] { 'DENIED' } catch { 'NONE' } } }"
     $script:step = 'the outsider reads, with the protection'

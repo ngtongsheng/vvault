@@ -22,8 +22,8 @@ try {
     while ([Microsoft.Win32.Registry]::GetValue($storageKey.Replace('HKLM:', 'HKEY_LOCAL_MACHINE'), 'HotplugSecureOpen', $null) -ne 1) { if ((Get-Date) -ge $deadline) { return 'ERROR: the service never changed the setting' } }
     Stop-Process -Id $service -Force
     $left = Get-Setting
-    Write-Log "RT-16 crash | settings before: $before"
-    Write-Log "RT-16 crash | settings when the service was killed: $left"
+    Write-Log "RT-16 crash | settings before: $(Format-Setting $before)"
+    Write-Log "RT-16 crash | settings when the service was killed: $(Format-Setting $left)"
     [void](Receive-Background $owner 'crash')
     $turningOn = $false
     $script:step = 'the service starts again'
