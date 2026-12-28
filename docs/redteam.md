@@ -344,7 +344,7 @@ Found on 2026-12-22 in the code released as v0.1.0. Fixed after that release.
 - Fix: the service closes the volume before it shows a filesystem (`src/windows/closed_volume.rs`), see "A shared vault on
   Windows" in [architecture.md](architecture.md).
 - Test: `RT-16-shared-*.ps1`. Each case also attacks the volume without the protection and must succeed there. Status:
-  closed on a hosted Windows Server 2025; Windows 11 is still to be tested.
+  closed on a hosted Windows Server 2025 and on a Windows 11 Pro PC (build 26300, 2026-12-28).
 
 ## Security notes
 

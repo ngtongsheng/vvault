@@ -124,7 +124,7 @@ vvault off taxes
 **Closing the window does not turn a vault off.** Locking the screen does not either.
 
 - **Windows:** signing out leaves it on. Restarting or shutting down the PC turns it off.
-- **Mac:** logging out, restarting and shutting down end it. Turn vaults off first: a vault that is cut off like this can lose what was not saved. What sleep does has not been tested.
+- **Mac:** logging out, restarting and shutting down end it. Turn vaults off first: a vault that is cut off like this can lose what was not saved. A shared vault stayed usable after a sleep of two minutes; longer sleep has not been tested.
 
 ## Shared vaults: Windows and Mac
 

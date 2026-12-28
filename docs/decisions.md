@@ -471,3 +471,18 @@ says that there is no such volume. `off` fails if the link stays.
 - Not tested: a power cut, which may leave the same link.
 
 Rejected: removing the link in the service, as SYSTEM would then delete at a path that a user controls.
+
+## 2026-12-28 · checks on a Windows 11 PC and a Mac before 0.5.0
+This adds to "Not tested" in the two entries of 2026-12-26 on shared vaults and in the one on their Mac results.
+
+- On a Windows 11 Pro PC (build 26300), over iSCSI with the installed service: the attack table, the race and the
+  reconnect pass, so the condition for shared vaults on Windows is met. A shared vault stayed on through a sleep of more
+  than a minute, and its volume was closed to other accounts after it.
+- On the Mac, a file in a shared vault opened after a sleep of two minutes.
+- After the service was killed with a vault on, the first `off` took 59 to 61 s on that PC. Files saved 30 s before the
+  kill and flushed files stayed; a file saved in the last second was lost, 4 of 4 times.
+- Not tested: a connection that stays away until Windows drops the disk, policies for removable drives, power loss, a
+  Windows crash and a real second login on the Mac.
+
+Why: the docs said that Windows 11 and sleep were not tested.
+

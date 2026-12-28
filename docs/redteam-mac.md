@@ -195,9 +195,31 @@ None was found.
 
 These rest on how Windows is said to treat such volumes, and need a run on a PC to be more than reading.
 
+## Owner checks, 2026-12-28
+
+Done after the review, by a person with a test build of 0.5.0.
+
+**Mac.** All steps passed: the app from the zip opened past macOS's warning; the window moved, minimised, closed and quit;
+a new shared vault of 32 MB was made, turned on and showed in Finder; a file copied into it opened after a sleep of two
+minutes; the vault turned off and was deleted. No attack ran on the vault after the sleep.
+
+**Windows 11 Pro (build 26300).** A person made a shared vault of 32 MB in the window, turned it on, put the PC to sleep
+for more than a minute, woke it and turned the vault off. The connection dropped, was made again, and the volume was
+closed to other accounts after it. The attack run on the same PC:
+
+- RT-16: 25 attacks each by another member and by an outsider got access denied. Without the protection 19 of 19 paths
+  worked. In the race while a vault opens, 0 of 35 rounds opened; without the protection 10 of 10.
+- Lost connections: 5 new connections gave the outsider nothing, the 6th closed a volume that was open, and older handles
+  died.
+- After the service was killed with its setting in place, the settings of the PC were back at its next start. Files made
+  on a Mac had the same content, with an NTFS vault on beside them.
+- RT-01, 02, 07, 08, 09, 11 and 14: safe, and RT-08 again after shared vaults had been on.
+
+This run did not aim at each point of "Windows, by reading" above.
+
 ## Not tried
 
-- The Mac going to sleep while a vault is on: it would have stopped the review's own session.
+- An attack on a Mac vault after the Mac has slept.
 - A used vault that looks new (RM-04): see there.
 - An external disk that gives its folders to everybody (RM-07): needs hardware.
 - Bugs in the exFAT driver and `fsck_exfat` of macOS, beyond the 23 disks.

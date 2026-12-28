@@ -101,14 +101,18 @@ that ran read or changed a file in a vault that was on. The scripts are in `scri
 [docs/redteam-mac.md](docs/redteam-mac.md). That no content can come out by a mount after the server was killed is
 inferred: the attacker never got a mount then.
 
-**Windows, shared vaults:** over iSCSI with the installed service on hosted Windows Server 2025 machines, not on a
-Windows 11 PC. Attacks by another member and by an outsider, the race while a vault opens and lost connections gave the
-attacker no file. The same race without the protection did. After the service was killed, the settings of the PC were back
-at its next start.
+**Windows, shared vaults:** over iSCSI with the installed service on hosted Windows Server 2025 machines and on one
+Windows 11 Pro PC (build 26300). Attacks by another member and by an outsider, the race while a vault opens and lost
+connections gave the attacker no file. The same race without the protection did. After the service was killed, the
+settings of the PC were back at its next start.
 
-**Not tested:** sleep, a real second login by fast user switching, `ssh` on macOS 27, power loss, a vault file on a
-network share, and on Windows a connection that stays away until Windows drops the disk, and policies for removable
-drives. A logout on the Mac was only imitated, by killing the processes.
+**Sleep:** on that Windows 11 PC, a shared vault of 32 MB stayed on through a sleep of more than a minute. The connection
+dropped, was made again, and the volume's access list was closed to other accounts again; no attack ran after the sleep.
+On the Mac, a file in a shared vault of 32 MB opened after a sleep of two minutes; nothing else was checked then.
+
+**Not tested:** a real second login by fast user switching, `ssh` on macOS 27, power loss, a vault file on a network
+share, and on Windows a connection that stays away until Windows drops the disk, and policies for removable drives (the
+Windows 11 PC had none). A logout on the Mac was only imitated, by killing the processes.
 
 On Windows, a power cut or a Windows crash while a vault is on, of either kind, may lose or damage what was saved last,
 even if the program made sure that it was saved. This follows from the code and was not measured.
