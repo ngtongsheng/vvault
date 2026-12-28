@@ -36,7 +36,6 @@ pub struct Prompt {
 pub enum Overlay {
     Prompt(Prompt),
     Create(CreateForm),
-    About,
 }
 
 /// One line of feedback under the headline.
@@ -83,6 +82,7 @@ impl ViewState {
         }
     }
 
+    #[cfg(test)]
     pub fn overlay(&self) -> Option<&Overlay> {
         self.overlay.as_ref()
     }
@@ -92,7 +92,7 @@ impl ViewState {
     }
 
     pub fn has_dialog(&self) -> bool {
-        matches!(self.overlay, Some(Overlay::Prompt(_) | Overlay::Create(_)))
+        self.overlay.is_some()
     }
 
     pub fn menu(&self) -> Option<&str> {
@@ -107,23 +107,23 @@ impl ViewState {
     pub fn headline(&self) -> String {
         let vaults = match &self.list {
             List::Loading => return String::new(),
-            List::Failed(_) => return "LIST UNREADABLE".to_owned(),
+            List::Failed(_) => return "List unreadable".to_owned(),
             List::Loaded(vaults) => vaults,
         };
         if vaults.is_empty() {
             // The first vault has its box before it is in the list.
             return match self.creating {
-                Some(_) => "ALL LOCKED",
-                None => "NO VAULTS",
+                Some(_) => "All locked",
+                None => "No vaults",
             }
             .to_owned();
         }
         if self.unknown_reason().is_some() {
-            return "STATE UNKNOWN".to_owned();
+            return "State unknown".to_owned();
         }
         match vaults.iter().filter(|vault| is_on(vault)).count() {
-            0 => "ALL LOCKED".to_owned(),
-            on => format!("{on} OPEN"),
+            0 => "All locked".to_owned(),
+            on => format!("{on} open"),
         }
     }
 
@@ -152,26 +152,26 @@ impl ViewState {
     /// The second line of a vault's box.
     pub fn box_line(&self, vault: &VaultStatus) -> String {
         match self.busy.get(&vault.name) {
-            Some(Action::TurnOn) => return "TURNING ON".to_owned(),
-            Some(Action::TurnOff) => return "TURNING OFF".to_owned(),
-            Some(Action::Delete) => return "DELETING".to_owned(),
+            Some(Action::TurnOn) => return "Turning on".to_owned(),
+            Some(Action::TurnOff) => return "Turning off".to_owned(),
+            Some(Action::Delete) => return "Deleting".to_owned(),
             Some(Action::Create) | None => {}
         }
         if vault.file_missing {
-            return "FILE MISSING".to_owned();
+            return "File missing".to_owned();
         }
         if !opens_here(vault) {
             let size = vault.size_bytes.map(format_size);
-            return ["WINDOWS ONLY".to_owned()]
+            return ["Windows only".to_owned()]
                 .into_iter()
                 .chain(size)
                 .collect::<Vec<_>>()
                 .join(" · ");
         }
         let mut parts = vec![match vault.state {
-            State::On { .. } => "ON".to_owned(),
-            State::Off => "LOCKED".to_owned(),
-            State::Unknown(_) => "UNKNOWN".to_owned(),
+            State::On { .. } => "On".to_owned(),
+            State::Off => "Locked".to_owned(),
+            State::Unknown(_) => "Unknown".to_owned(),
         }];
         if is_on(vault) {
             parts.extend(vault.drive.map(|letter| format!("{letter}:")));
@@ -258,11 +258,6 @@ impl ViewState {
         });
     }
 
-    pub fn open_about(&mut self) {
-        self.menu = None;
-        self.overlay = Some(Overlay::About);
-    }
-
     /// Opens the "New vault" dialog. One vault is created at a time.
     pub fn open_create(&mut self, folder: PathBuf, free_letters: Vec<char>) {
         self.menu = None;
@@ -289,7 +284,6 @@ impl ViewState {
         match self.overlay.take()? {
             Overlay::Prompt(prompt) => self.confirm_prompt(prompt),
             Overlay::Create(form) => self.confirm_create(form),
-            Overlay::About => None,
         }
     }
 

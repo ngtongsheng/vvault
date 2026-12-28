@@ -47,7 +47,6 @@ pub const ACTION_HEIGHT: f32 = 44.0;
 /// A button that is not one of the main ones.
 pub const SMALL_HEIGHT: f32 = 34.0;
 pub const FIELD_HEIGHT: f32 = 44.0;
-pub const INFO_ROW_HEIGHT: f32 = 40.0;
 pub const SWITCH_HEIGHT: f32 = 44.0;
 pub const OPTION_HEIGHT: f32 = 44.0;
 /// Between the cells of an option grid.

@@ -156,7 +156,7 @@ fn a_held_escape_takes_one_step_back() {
 fn a_held_enter_on_the_next_button_takes_one_step() {
     let mut window = Window::open(vec!['R']);
     window.write("new");
-    // Name, size, MB, GB, TB, Cancel, Next.
+    // Name, size, MB, GB, Cancel, Next.
     for _ in 0..6 {
         window.press(Key::Tab);
     }

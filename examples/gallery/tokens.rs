@@ -87,15 +87,12 @@ fn text_styles(ui: &mut Ui) {
     let styles = [
         ("Headline", theme::HEADLINE),
         ("Dialog title", theme::DIALOG_TITLE),
-        ("Subtitle", theme::SUBTITLE),
         ("Tile title", theme::TILE_TITLE),
-        ("Lead", theme::LEAD),
         ("Input", theme::INPUT),
         ("Status", theme::STATUS),
         ("Button", theme::BUTTON),
         ("Notice", theme::NOTICE),
         ("Brand", theme::BRAND),
-        ("Row", theme::ROW),
         ("Tile line", theme::TILE_LINE),
         ("Label", theme::LABEL),
     ];
@@ -136,7 +133,6 @@ fn measures(ui: &mut Ui) {
         ("Switch height", sizes::SWITCH_HEIGHT),
         ("Field height", sizes::FIELD_HEIGHT),
         ("Title bar height", sizes::TITLE_BAR_HEIGHT),
-        ("Info row height", sizes::INFO_ROW_HEIGHT),
         ("Action height", sizes::ACTION_HEIGHT),
         ("Menu item height", sizes::MENU_ITEM_HEIGHT),
         ("Menu width", sizes::MENU_WIDTH),

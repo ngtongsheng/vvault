@@ -129,9 +129,6 @@ pub const INPUT: TextStyle = style(MEDIUM, 14.0, 20.0);
 pub const NOTICE: TextStyle = style(BOLD, 14.0, 20.0);
 /// The name of the app in its title bar.
 pub const BRAND: TextStyle = style(EXTRABOLD, 14.0, 20.0);
-pub const LEAD: TextStyle = style(MEDIUM, 18.0, 26.0);
-pub const ROW: TextStyle = style(MEDIUM, 14.0, 20.0);
-pub const SUBTITLE: TextStyle = style(BOLD, 18.0, 22.0);
 
 impl TextStyle {
     pub fn font(self) -> FontId {

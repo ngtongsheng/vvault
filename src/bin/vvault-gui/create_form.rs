@@ -40,12 +40,11 @@ impl Step {
     }
 }
 
-/// The binary units the CLI calls M, G and T.
+/// The binary units the CLI calls M and G. A bigger vault is typed in GB.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SizeUnit {
     Mb,
     Gb,
-    Tb,
 }
 
 impl SizeUnit {
@@ -54,7 +53,6 @@ impl SizeUnit {
         match self {
             Self::Mb => 20,
             Self::Gb => 30,
-            Self::Tb => 40,
         }
     }
 }
@@ -320,11 +318,7 @@ mod tests {
 
     #[test]
     fn counts_the_size_in_the_chosen_unit() {
-        for (size, unit, bytes) in [
-            ("8", SizeUnit::Mb, 8 << 20),
-            ("1", SizeUnit::Gb, 1 << 30),
-            ("2", SizeUnit::Tb, 2 << 40),
-        ] {
+        for (size, unit, bytes) in [("8", SizeUnit::Mb, 8 << 20), ("2", SizeUnit::Gb, 2 << 30)] {
             let mut form = form("a", size);
             form.unit = unit;
             assert_eq!(accepted(&mut form).0.size, bytes, "{size} {unit:?}");
@@ -348,7 +342,7 @@ mod tests {
             ("0", SizeUnit::Gb, smallest),
             // Too large for the number itself, then only once counted in bytes.
             ("99999999999999999999", SizeUnit::Mb, too_large),
-            ("99999999999999999", SizeUnit::Tb, too_large),
+            ("99999999999999999", SizeUnit::Gb, too_large),
         ] {
             let mut form = form("a", size);
             form.unit = unit;
@@ -437,8 +431,8 @@ mod tests {
 
     #[test]
     fn a_vault_for_both_has_a_largest_size() {
-        let mut form = form("a", "2");
-        form.unit = SizeUnit::Tb;
+        let mut form = form("a", "2048");
+        form.unit = SizeUnit::Gb;
         form.opens_on = OpensOn::WindowsAndMac;
         let why = "That size is too large.".to_owned();
         assert_eq!(refusal(form), (Step::Place, why));

@@ -8,7 +8,7 @@ use crate::dialog::{self, Choice};
 use crate::main_screen::{self, Click};
 use crate::state::{Overlay, ViewState};
 use crate::worker::{Command, Worker};
-use crate::{about_screen, create_dialog, drive_letters, prompt_dialog, shortcuts, title_bar};
+use crate::{create_dialog, drive_letters, prompt_dialog, shortcuts, title_bar};
 
 pub struct VaultApp {
     state: ViewState,
@@ -97,7 +97,7 @@ impl VaultApp {
         let choice = match self.state.overlay_mut() {
             Some(Overlay::Prompt(prompt)) => prompt_dialog::show(ui, prompt),
             Some(Overlay::Create(form)) => create_dialog::show(ui, form),
-            Some(Overlay::About) | None => None,
+            None => None,
         };
         match choice {
             Some(Choice::Confirm) => {
@@ -153,20 +153,13 @@ impl eframe::App for VaultApp {
         self.keep_open_while_creating(ui.ctx());
 
         match self.show_title_bar(ui) {
-            Some(title_bar::Asked::About) => self.state.open_about(),
             Some(title_bar::Asked::AddFile) => self.add_file(frame),
             None => {}
         }
-        if matches!(self.state.overlay(), Some(Overlay::About)) {
-            if about_screen::show(ui) {
-                self.state.cancel();
-            }
-        } else {
-            if let Some(click) = main_screen::show(ui, &self.state) {
-                self.handle(click);
-            }
-            self.show_dialog(ui, frame);
+        if let Some(click) = main_screen::show(ui, &self.state) {
+            self.handle(click);
         }
+        self.show_dialog(ui, frame);
 
         let has_dialog = self.state.has_dialog();
         if self.had_dialog && !has_dialog {

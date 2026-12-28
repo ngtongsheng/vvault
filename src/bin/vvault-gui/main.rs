@@ -1,7 +1,6 @@
 //! The Vault window: every registered vault as a box to click on or off. The work happens in `vvault::ops`.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod about_screen;
 mod app;
 mod create_dialog;
 mod create_form;

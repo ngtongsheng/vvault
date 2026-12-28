@@ -1,9 +1,9 @@
-//! The dialog, the title bar, page titles and info rows.
+//! The dialog, the title bar and page titles.
 
 use eframe::egui::{Id, Painter, Rect, Ui, UiBuilder, vec2};
 use vvault::ui::theme::{self, Tone};
 use vvault::ui::{
-    Alert, Caption, Dialog, DialogEvent, Icon, IconButton, InfoRow, PageTitle, TextField, TitleBar,
+    Alert, Caption, Dialog, DialogEvent, Icon, IconButton, PageTitle, TextField, TitleBar,
     TitleBarEvent, forget_input, sizes,
 };
 
@@ -39,7 +39,6 @@ impl Screens {
             |ui| self.screen(ui),
             |ui| {
                 page_titles(ui);
-                info_rows(ui);
                 danger_dialog(ui);
             },
         );
@@ -67,7 +66,6 @@ impl Screens {
                 "Picked: folder",
                 IconButton::new(Icon::Folder, "Open a file"),
             )
-            .button("Picked: about", IconButton::new(Icon::Info, "About"))
             .button(
                 "Picked: minimize",
                 IconButton::new(Icon::Minimize, "Minimize window"),
@@ -146,17 +144,4 @@ fn page_titles(ui: &mut Ui) {
     ui.add(PageTitle::new("1 problem").status("The last change was not saved", Tone::Danger));
     ui.add(PageTitle::new("A title that is long enough to wrap"));
     ui.add_space(sizes::FIELD_GAP);
-}
-
-fn info_rows(ui: &mut Ui) {
-    ui.add(Caption::new("Info rows"));
-    ui.scope(|ui| {
-        ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-        ui.add(InfoRow::new("Version", "1.0.0").first(true));
-        ui.add(InfoRow::new("Items", "3"));
-        ui.add(InfoRow::new(
-            "Location",
-            "A value too long to stand beside its label",
-        ));
-    });
 }

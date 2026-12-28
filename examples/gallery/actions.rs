@@ -4,7 +4,7 @@ use eframe::egui::accesskit::Role;
 use eframe::egui::{Align2, Id, Rect, StrokeKind, Ui, pos2, vec2};
 use vvault::ui::theme::{self, Tone};
 use vvault::ui::{
-    Button, Caption, Icon, IconButton, Menu, MenuEvent, click_area, focus_ring, sizes,
+    Button, Caption, Icon, IconButton, Menu, MenuEvent, click_area, rounded_focus_ring, sizes,
 };
 
 use crate::{live_and_disabled, side_by_side};
@@ -33,7 +33,7 @@ impl Actions {
         side_by_side(ui, |ui| self.menu(ui), tinted);
     }
 
-    /// What `click_area` and `focus_ring` are for.
+    /// What `click_area` and `rounded_focus_ring` are for.
     fn own_control(&mut self, ui: &mut Ui) {
         let size = vec2(ui.available_width(), sizes::FIELD_HEIGHT);
         let rect = ui.allocate_space(size).1;
@@ -43,12 +43,13 @@ impl Actions {
             self.clicks += 1;
         }
         let painter = ui.painter();
-        painter.rect_stroke(rect, 0.0, theme::ink_line(), StrokeKind::Inside);
+        let radius = sizes::RADIUS_CONTROL;
+        painter.rect_stroke(rect, radius, theme::ink_line(), StrokeKind::Inside);
         let text = format!("A control of your own, clicked {}", self.clicks);
         let galley = theme::BUTTON.layout_line(painter, &text, theme::INK, rect.width());
         let at = Align2::CENTER_CENTER.anchor_size(rect.center(), galley.size());
         painter.galley(at.min, galley, theme::INK);
-        focus_ring(painter, rect, &response, theme::DANGER);
+        rounded_focus_ring(painter, rect, radius, &response, theme::DANGER);
     }
 
     fn menu(&mut self, ui: &mut Ui) {
@@ -80,7 +81,6 @@ impl Actions {
 
 fn icons(ui: &mut Ui) {
     ui.horizontal(|ui| {
-        ui.add(IconButton::new(Icon::Info, "Info"));
         ui.add(IconButton::new(Icon::Minimize, "Minimize"));
         ui.add(IconButton::new(Icon::Close, "Close").tone(Tone::Danger));
         ui.add(IconButton::new(Icon::More, "More"));

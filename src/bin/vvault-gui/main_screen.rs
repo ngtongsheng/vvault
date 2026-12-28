@@ -23,7 +23,7 @@ pub enum Click {
 }
 
 /// Where the text of a screen goes: below the title bar, inside the side margins.
-pub fn content_rect(window: Rect) -> Rect {
+fn content_rect(window: Rect) -> Rect {
     Rect::from_min_max(
         window.min
             + vec2(
@@ -35,7 +35,7 @@ pub fn content_rect(window: Rect) -> Rect {
 }
 
 /// The main button at the bottom of a screen.
-pub fn action_rect(window: Rect) -> Rect {
+fn action_rect(window: Rect) -> Rect {
     Rect::from_min_max(
         pos2(
             window.left() + sizes::EDGE_MARGIN,
@@ -70,7 +70,7 @@ pub fn show(ui: &mut Ui, view: &ViewState) -> Option<Click> {
         .clicked();
 
     let body = Rect::from_min_max(
-        pos2(window.left(), title.rect.bottom() + sizes::ACTION_MARGIN),
+        pos2(window.left(), title.rect.bottom() + sizes::SPACE_16),
         pos2(window.right(), new_vault.top() - sizes::ACTION_MARGIN),
     );
     let click = show_vaults(ui, body, view, enabled);
@@ -125,7 +125,8 @@ fn show_grid(ui: &mut Ui, view: &ViewState, enabled: bool) -> Grid {
     let mut grid = Grid::default();
     let width =
         (ui.max_rect().width() - 2.0 * sizes::EDGE_MARGIN - sizes::CONTROL_GAP) / COLUMNS as f32;
-    ui.add_space(sizes::ACTION_MARGIN);
+    // With the gap above the grid this is the section gap, and room for the focus ring.
+    ui.add_space(sizes::SPACE_8);
 
     let mut faces: Vec<(Face, bool)> = view
         .vaults()
@@ -143,7 +144,7 @@ fn show_grid(ui: &mut Ui, view: &ViewState, enabled: bool) -> Grid {
     if let Some(name) = &creating {
         let face = Face {
             name,
-            line: "CREATING".to_owned(),
+            line: "Creating".to_owned(),
             on: false,
         };
         faces.push((face, false));

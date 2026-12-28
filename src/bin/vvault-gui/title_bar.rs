@@ -9,7 +9,6 @@ use crate::{ON_A_MAC, TITLE, logo_mark};
 #[derive(Clone, Copy)]
 enum Item {
     AddFile,
-    About,
     Minimize,
     Close,
 }
@@ -18,19 +17,15 @@ enum Item {
 pub enum Asked {
     /// Add a vault file that is already there to the list.
     AddFile,
-    About,
 }
 
 pub fn show(ui: &mut Ui) -> Option<Asked> {
     let close = IconButton::new(Icon::Close, "Close").tone(Tone::Danger);
     let minimize = IconButton::new(Icon::Minimize, "Minimize");
-    let bar = TitleBar::new()
-        .brand(TITLE, logo_mark::paint)
-        .button(
-            Item::AddFile,
-            IconButton::new(Icon::Folder, "Add vault file"),
-        )
-        .button(Item::About, IconButton::new(Icon::Info, "About"));
+    let bar = TitleBar::new().brand(TITLE, logo_mark::paint).button(
+        Item::AddFile,
+        IconButton::new(Icon::Folder, "Add vault file"),
+    );
     let bar = if ON_A_MAC {
         bar.leading(Item::Close, close)
             .leading(Item::Minimize, minimize)
@@ -40,7 +35,6 @@ pub fn show(ui: &mut Ui) -> Option<Asked> {
     };
     let command = match bar.show(ui)? {
         TitleBarEvent::Picked(Item::AddFile) => return Some(Asked::AddFile),
-        TitleBarEvent::Picked(Item::About) => return Some(Asked::About),
         TitleBarEvent::Picked(Item::Minimize) => ViewportCommand::Minimized(true),
         TitleBarEvent::Picked(Item::Close) => ViewportCommand::Close,
         TitleBarEvent::DragStarted => ViewportCommand::StartDrag,

@@ -1,12 +1,10 @@
 use eframe::egui::{Color32, Painter, Pos2, Shape, Stroke, Vec2, vec2};
 
 const THIN: f32 = 1.25;
-const THICK: f32 = 1.5;
 
 /// A small picture, painted as shapes so that it needs no font.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Icon {
-    Info,
     Minimize,
     Close,
     More,
@@ -22,11 +20,6 @@ impl Icon {
             painter.line_segment([center + from, center + to], Stroke::new(width, color));
         };
         match self {
-            Self::Info => {
-                painter.circle_stroke(center, 5.7, Stroke::new(THIN, color));
-                line(vec2(0.0, -0.7), vec2(0.0, 2.8), THICK);
-                line(vec2(0.0, -3.3), vec2(0.0, -1.9), THICK);
-            }
             Self::Minimize => line(vec2(-3.0, 0.0), vec2(3.0, 0.0), THIN),
             Self::Close => {
                 line(vec2(-4.0, -4.0), vec2(4.0, 4.0), THIN);

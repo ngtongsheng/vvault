@@ -44,13 +44,8 @@ pub(super) fn text_block(
     describe(ui, rect, role, text)
 }
 
-/// The keyboard focus outline, just outside `rect`.
-pub fn focus_ring(painter: &Painter, rect: Rect, response: &Response, color: Color32) {
-    rounded_focus_ring(painter, rect, 0.0, response, color);
-}
-
-/// [`focus_ring`] around a control with corners of `radius`.
-pub(super) fn rounded_focus_ring(
+/// The keyboard focus outline, just outside `rect`, around a control with corners of `radius`.
+pub fn rounded_focus_ring(
     painter: &Painter,
     rect: Rect,
     radius: f32,
