@@ -41,7 +41,7 @@ impl Feedback {
     fn steps(&mut self, ui: &mut Ui) {
         ui.add(Caption::new("Try it"));
         ui.add(StepBar::new(self.step, STEPS));
-        if ui.add(Button::outlined("Next step")).clicked() {
+        if ui.add(Button::quiet("Next step")).clicked() {
             self.step = self.step % STEPS + 1;
         }
     }

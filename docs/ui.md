@@ -19,15 +19,15 @@ for their role. Use them instead of numbers and colours of your own.
 
 | Component | What it is for, and when to use it |
 |---|---|
-| `Button` | A text action. `red`: a dialog's main one. `black`: a screen's main one. `outlined`: everything else. |
+| `Button` | A text action. `black`: the main one. `quiet`: everything else. `danger`: deletes. `small` for a lower one. |
 | `IconButton` | An action shown as an `Icon`, where the meaning is obvious. The label is for screen readers. |
 | `Icon` | A small painted picture: info, minimize, close, more, folder. |
 | `Menu` | A raised list of actions on one thing. Open for as long as you call `show`. |
 | `click_area`, `focus_ring` | For a clickable control of your own: role, screen reader name and focus outline. |
 
 ```rust
-if ui.add(Button::red("Delete")).clicked() { delete(); }
-ui.add_enabled(ready, Button::outlined("Cancel"));
+if ui.add(Button::danger("Delete")).clicked() { delete(); }
+ui.add_enabled(ready, Button::quiet("Cancel"));
 if ui.add(IconButton::new(Icon::Close, "Close").tone(Tone::Danger)).clicked() { close(); }
 ui.add(IconButton::new(Icon::More, "More").tint(theme::WHITE));
 Icon::Folder.paint(ui.painter(), center, theme::BLACK);

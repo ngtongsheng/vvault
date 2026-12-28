@@ -8,7 +8,7 @@ mod inputs;
 mod layout;
 mod tokens;
 
-use eframe::egui::{self, ScrollArea, Ui, vec2};
+use eframe::egui::{self, Color32, ScrollArea, Ui, vec2};
 use vvault::ui::{Caption, Segmented, sizes, theme};
 
 const WINDOW_SIZE: [f32; 2] = [760.0, 700.0];
@@ -74,13 +74,28 @@ fn side_by_side(ui: &mut Ui, left: impl FnOnce(&mut Ui), right: impl FnOnce(&mut
     });
 }
 
-/// The same controls twice: live on the left, disabled on the right.
+/// The same controls live on the left and disabled on the right, on white and then on a hue.
 fn live_and_disabled(ui: &mut Ui, mut add: impl FnMut(&mut Ui)) {
+    ground(theme::SURFACE).show(ui, |ui| columns(ui, &mut add));
+    ground(theme::CORAL).show(ui, |ui| {
+        theme::on_hue(ui);
+        ui.push_id("hue", |ui| columns(ui, &mut add));
+    });
+}
+
+fn ground(fill: Color32) -> egui::Frame {
+    egui::Frame::NONE
+        .fill(fill)
+        .corner_radius(sizes::RADIUS_CARD)
+        .inner_margin(sizes::EDGE_MARGIN)
+}
+
+fn columns(ui: &mut Ui, add: &mut impl FnMut(&mut Ui)) {
     ui.columns(2, |columns| {
         for (column, enabled) in columns.iter_mut().zip([true, false]) {
             column.push_id(enabled, |ui| {
                 ui.add(Caption::new(if enabled { "Live" } else { "Disabled" }));
-                ui.add_enabled_ui(enabled, &mut add);
+                ui.add_enabled_ui(enabled, &mut *add);
             });
         }
     });

@@ -5,7 +5,7 @@ use std::path::Path;
 use eframe::egui::{Id, Ui};
 use vvault::ui::{
     Button, Caption, ErrorText, NumberField, Password, PasswordField, PathField, TextField,
-    forget_input, sizes,
+    forget_input, sizes, theme,
 };
 
 use crate::{live_and_disabled, side_by_side};
@@ -65,10 +65,12 @@ fn long_text(ui: &mut Ui, long: &mut String, password: &mut Password) {
         "Choose another folder",
         Path::new(PLACES[1]),
     ));
-    if ui.add(Button::outlined("Clear the password")).clicked() {
+    if ui.add(Button::quiet("Clear the password")).clicked() {
         password.wipe();
         // The cursor and undo history, which egui keeps by id.
-        forget_input(ui.ctx(), Id::unique(("gallery-password", true)));
+        for ground in [ui.visuals().panel_fill, theme::CORAL] {
+            forget_input(ui.ctx(), Id::unique(("gallery-password", true, ground)));
+        }
     }
 }
 
@@ -83,7 +85,7 @@ fn error(ui: &mut Ui, copies: &mut String) {
     }
 }
 
-/// One id for the live field and another for the disabled copy of it.
+/// An id of its own for each copy of the field: live or disabled, on white or on the hue.
 fn password_id(ui: &Ui) -> Id {
-    Id::unique(("gallery-password", ui.is_enabled()))
+    Id::unique(("gallery-password", ui.is_enabled(), ui.visuals().panel_fill))
 }

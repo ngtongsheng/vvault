@@ -1,9 +1,8 @@
-//! What the choice components share: a named group of radio buttons drawn as cells.
+//! What the choice components share: a named group of radio buttons. Each component paints its own cells.
 
 use eframe::egui::accesskit::Role;
 use eframe::egui::{CursorIcon, Id, Rect, Response, Sense, Ui, UiBuilder, Vec2, WidgetInfo};
 
-use super::Button;
 use super::interaction::allocate;
 
 /// Takes the space of a choice and names it for screen readers. `add` gets the group, its area and the id its cells
@@ -26,26 +25,12 @@ pub(super) fn group<R>(
     add(&group, rect, id)
 }
 
-/// One option: black when selected, else outlined. Only what is inside `shown` is painted.
-pub(super) fn cell(
-    ui: &Ui,
-    rect: Rect,
-    shown: Rect,
-    id: Id,
-    label: &str,
-    selected: bool,
-) -> Response {
+/// The click area of one option, which the caller paints.
+pub(super) fn cell(ui: &Ui, rect: Rect, id: Id, label: &str, selected: bool) -> Response {
     let response = ui.interact(rect, id, Sense::click());
     response
         .widget_info(|| WidgetInfo::selected(Role::RadioButton, ui.is_enabled(), selected, label));
-    let response = response.on_hover_cursor(CursorIcon::PointingHand);
-    let button = if selected {
-        Button::black(label)
-    } else {
-        Button::outlined(label)
-    };
-    button.paint(&ui.painter().with_clip_rect(shown), rect, &response);
-    response
+    response.on_hover_cursor(CursorIcon::PointingHand)
 }
 
 #[cfg(test)]

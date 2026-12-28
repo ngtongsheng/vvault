@@ -4,7 +4,9 @@
 use std::sync::Arc;
 
 use eframe::egui::epaint::text::{FontData, FontDefinitions, LayoutJob, TextFormat, TextWrapping};
-use eframe::egui::{Color32, Context, FontFamily, FontId, Galley, Painter, Pos2, Stroke, Theme};
+use eframe::egui::{
+    Color32, Context, FontFamily, FontId, Galley, Painter, Pos2, Stroke, Theme, Ui,
+};
 
 use super::sizes;
 
@@ -53,6 +55,43 @@ impl Tone {
         match self {
             Self::Normal => INK,
             Self::Danger => DANGER,
+        }
+    }
+}
+
+/// Says that `ui`, and what is drawn inside it, lies on a hue, where a control's own ground is white. The caller
+/// paints the hue.
+pub fn on_hue(ui: &mut Ui) {
+    ui.visuals_mut().panel_fill = CORAL;
+}
+
+/// The colours of a control with none of its own: grey on white, white on a hue.
+pub(super) struct Ground {
+    pub rest: Color32,
+    pub hover: Color32,
+    pub pressed: Color32,
+    /// The chosen segment of a switch.
+    pub chosen: Color32,
+    /// The border of a typed field.
+    pub edge: Color32,
+}
+
+pub(super) fn ground(ui: &Ui) -> Ground {
+    if ui.visuals().panel_fill == CORAL {
+        Ground {
+            rest: SURFACE,
+            hover: PAGE,
+            pressed: NEUTRAL,
+            chosen: NEUTRAL,
+            edge: SURFACE,
+        }
+    } else {
+        Ground {
+            rest: NEUTRAL,
+            hover: TRACK,
+            pressed: TRACK_OFF,
+            chosen: SURFACE,
+            edge: TRACK,
         }
     }
 }

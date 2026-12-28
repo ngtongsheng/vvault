@@ -1,7 +1,7 @@
 use eframe::egui::accesskit::Role;
-use eframe::egui::{Color32, Response, Ui, Widget};
+use eframe::egui::{Color32, Rect, Response, Ui, Vec2, Widget};
 
-use super::interaction::{allocate, click_area, focus_ring};
+use super::interaction::{allocate, click_area, rounded_focus_ring, solid_painter};
 use super::theme::{self, Tone};
 use super::{Icon, sizes};
 
@@ -47,14 +47,33 @@ impl Widget for IconButton<'_> {
         let id = ui.scope_id().with(self.label);
         let response = click_area(ui, rect, id, Role::Button, self.label);
 
-        let color = self.tint.unwrap_or(if response.hovered() {
+        // A round ground around the icon, with room for the focus ring.
+        let diameter = rect.size().min_elem() - 2.0 * RING_INSET;
+        let face = Rect::from_center_size(rect.center(), Vec2::splat(diameter));
+        let painter = match self.tint {
+            // A tinted icon has no disabled colour of its own, so it keeps egui's fade.
+            Some(_) => ui.painter().clone(),
+            None => solid_painter(ui),
+        };
+        if self.tint.is_none() && response.hovered() {
+            let ground = theme::ground(ui);
+            let fill = if response.is_pointer_button_down_on() {
+                ground.pressed
+            } else {
+                ground.hover
+            };
+            painter.rect_filled(face, sizes::RADIUS_PILL, fill);
+        }
+        let color = self.tint.unwrap_or(if !ui.is_enabled() {
+            theme::INK_DISABLED
+        } else if response.hovered() {
             self.tone.color()
         } else {
             theme::INK
         });
-        self.icon.paint(ui.painter(), rect.center(), color);
-        let ring = self.tint.unwrap_or(theme::DANGER);
-        focus_ring(ui.painter(), rect.shrink(RING_INSET), &response, ring);
+        self.icon.paint(&painter, rect.center(), color);
+        let ring = self.tint.unwrap_or(theme::INK);
+        rounded_focus_ring(&painter, face, sizes::RADIUS_PILL, &response, ring);
         response
     }
 }

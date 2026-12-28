@@ -46,14 +46,32 @@ pub(super) fn text_block(
 
 /// The keyboard focus outline, just outside `rect`.
 pub fn focus_ring(painter: &Painter, rect: Rect, response: &Response, color: Color32) {
+    rounded_focus_ring(painter, rect, 0.0, response, color);
+}
+
+/// [`focus_ring`] around a control with corners of `radius`.
+pub(super) fn rounded_focus_ring(
+    painter: &Painter,
+    rect: Rect,
+    radius: f32,
+    response: &Response,
+    color: Color32,
+) {
     if response.has_focus() {
         painter.rect_stroke(
             rect.expand(RING_GAP),
-            0.0,
+            radius + RING_GAP,
             Stroke::new(sizes::STRONG_LINE, color),
             StrokeKind::Outside,
         );
     }
+}
+
+/// The painter of `ui` without the fade of a disabled `Ui`, for a component that has disabled colours of its own.
+pub(super) fn solid_painter(ui: &Ui) -> Painter {
+    let mut painter = ui.painter().clone();
+    painter.set_opacity(1.0);
+    painter
 }
 
 /// Takes the space of a component: `natural`, or everything when the caller placed it in a rect of its own.

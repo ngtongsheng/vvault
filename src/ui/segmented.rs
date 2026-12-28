@@ -1,7 +1,13 @@
-use eframe::egui::{Rect, Stroke, StrokeKind, Ui, vec2};
+use eframe::egui::{Color32, Rect, Ui, pos2, vec2};
 
-use super::interaction::focus_ring;
+use super::button::paint_face;
+use super::interaction::{rounded_focus_ring, solid_painter};
 use super::{choice, sizes, theme};
+
+/// Around the segments and between them.
+const GAP: f32 = 4.0;
+/// Corners of a segment.
+const SEGMENT_RADIUS: f32 = 8.0;
 
 /// A switch: two or more options side by side, one of them selected.
 #[must_use = "call `show`"]
@@ -31,45 +37,34 @@ impl<'a, T: Copy + PartialEq> Segmented<'a, T> {
     pub fn show(self, ui: &mut Ui) -> Option<T> {
         let size = vec2(ui.available_width(), sizes::SWITCH_HEIGHT);
         choice::group(ui, self.label, size, |ui, area, id| {
-            // A cell reaches over its neighbour by a line, rounded up to whole pixels, and paints nothing there: the
-            // one line between two cells is the neighbour's. Painting under it would show through a disabled cell.
-            let scale = ui.pixels_per_point();
-            let line = (sizes::LINE * scale).ceil() / scale;
-            let count = self.options.len();
-            let step = (area.width() - line) / count as f32;
-            let edge = |index: usize| ((area.left() + index as f32 * step) * scale).round() / scale;
+            let ground = theme::ground(ui);
+            let enabled = ui.is_enabled();
+            let painter = solid_painter(ui);
+            let track = if enabled { ground.rest } else { theme::PAGE };
+            painter.rect_filled(area, sizes::RADIUS_CONTROL, track);
+
+            let inner = area.shrink(GAP);
+            let count = self.options.len() as f32;
+            let width = (inner.width() - (count - 1.0) * GAP) / count;
             let mut picked = None;
-            let mut hovered = None;
-            let mut focused = None;
             for (index, &(value, label)) in self.options.iter().enumerate() {
-                let across = edge(index)..=edge(index + 1) + line;
-                let rect = Rect::from_x_y_ranges(across, area.y_range());
-                let mut shown = Rect::EVERYTHING;
-                if index + 1 < count {
-                    shown.max.x = edge(index + 1);
-                }
+                let left = inner.left() + index as f32 * (width + GAP);
+                let rect =
+                    Rect::from_min_max(pos2(left, inner.top()), pos2(left + width, inner.bottom()));
                 let selected = value == self.selected;
-                let response = choice::cell(ui, rect, shown, id.with(label), label, selected);
+                let response = choice::cell(ui, rect, id.with(label), label, selected);
                 if response.clicked() {
                     picked = Some(value);
                 }
-                // A selected cell has no outline under the pointer: it fades.
-                if response.hovered() && !selected {
-                    hovered = Some(rect);
-                }
-                if response.has_focus() {
-                    focused = Some((rect, response));
-                }
-            }
-            // The cell to the right covers one side of the outline under the pointer and of the focus ring, so both
-            // are drawn again on top.
-            if let Some(rect) = hovered {
-                let outline = Stroke::new(sizes::STRONG_LINE, theme::INK);
-                ui.painter()
-                    .rect_stroke(rect, 0.0, outline, StrokeKind::Inside);
-            }
-            if let Some((rect, response)) = focused {
-                focus_ring(ui.painter(), rect, &response, theme::DANGER);
+                let (fill, text) = match (enabled, selected) {
+                    (true, true) => (ground.chosen, theme::INK),
+                    (true, false) if response.hovered() => (ground.hover, theme::INK_SOFT),
+                    (true, false) => (Color32::TRANSPARENT, theme::INK_SOFT),
+                    (false, true) => (theme::TRACK, theme::INK_DISABLED),
+                    (false, false) => (Color32::TRANSPARENT, theme::INK_DISABLED),
+                };
+                paint_face(&painter, rect, SEGMENT_RADIUS, fill, label, text);
+                rounded_focus_ring(&painter, rect, SEGMENT_RADIUS, &response, theme::INK);
             }
             picked
         })

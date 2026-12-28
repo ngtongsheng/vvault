@@ -2,7 +2,9 @@ use std::borrow::Cow;
 
 use eframe::egui::{Rect, Ui, vec2};
 
-use super::{choice, sizes};
+use super::button::paint_face;
+use super::interaction::{rounded_focus_ring, solid_painter};
+use super::{choice, sizes, theme};
 
 /// Short options in rows of equal cells, at most one of them selected.
 #[must_use = "call `show`"]
@@ -43,17 +45,29 @@ impl<'a, T: Copy + PartialEq> OptionGrid<'a, T> {
                 sizes::OPTION_HEIGHT,
             );
             let step = cell + vec2(sizes::OPTION_GAP, sizes::OPTION_GAP);
+            let ground = theme::ground(ui);
+            let enabled = ui.is_enabled();
+            let painter = solid_painter(ui);
             let mut picked = None;
             for (index, (value, label)) in self.options.iter().enumerate() {
                 let column = (index % self.columns) as f32;
                 let row = (index / self.columns) as f32;
                 let rect = Rect::from_min_size(area.min + vec2(column, row) * step, cell);
                 let selected = self.selected == Some(*value);
-                let response =
-                    choice::cell(ui, rect, Rect::EVERYTHING, id.with(label), label, selected);
+                let response = choice::cell(ui, rect, id.with(label), label, selected);
                 if response.clicked() {
                     picked = Some(*value);
                 }
+                let (fill, text) = match (enabled, selected) {
+                    (true, true) => (theme::INK, theme::ON_INK),
+                    (true, false) if response.hovered() => (ground.hover, theme::INK),
+                    (true, false) => (ground.rest, theme::INK),
+                    (false, true) => (theme::TRACK, theme::INK_DISABLED),
+                    (false, false) => (theme::PAGE, theme::INK_DISABLED),
+                };
+                let radius = sizes::RADIUS_CONTROL;
+                paint_face(&painter, rect, radius, fill, label, text);
+                rounded_focus_ring(&painter, rect, radius, &response, theme::INK);
             }
             picked
         })

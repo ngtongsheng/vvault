@@ -19,10 +19,11 @@ pub struct Actions {
 impl Actions {
     pub fn show(&mut self, ui: &mut Ui) {
         live_and_disabled(ui, |ui| {
-            ui.add(Button::red("Red"));
+            ui.add(Button::danger("Danger"));
             ui.add(Button::black("Black"));
-            ui.add(Button::outlined("Outlined"));
-            ui.add(Button::outlined(
+            ui.add(Button::quiet("Quiet"));
+            ui.add(Button::quiet("Small").small());
+            ui.add(Button::quiet(
                 "A label that is much longer than the button it has to fit into",
             ));
             icons(ui);

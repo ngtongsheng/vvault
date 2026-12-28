@@ -206,10 +206,10 @@ fn show_footer(
         pos2(back.right() + sizes::CONTROL_GAP, back.top()),
         vec2(2.0 * third, sizes::ACTION_HEIGHT),
     );
-    if ui.place(back, Button::outlined(secondary)).clicked() {
+    if ui.place(back, Button::quiet(secondary)).clicked() {
         return Some(DialogEvent::Dismissed);
     }
-    if ui.place(go, Button::red(action)).clicked() {
+    if ui.place(go, Button::danger(action)).clicked() {
         return Some(DialogEvent::Confirmed);
     }
     None
@@ -270,7 +270,7 @@ mod tests {
     fn enter_on_a_focused_button_is_that_button() {
         let mut clicks = 0;
         let body = |ui: &mut Ui| {
-            clicks += usize::from(ui.add(Button::outlined("Other")).clicked());
+            clicks += usize::from(ui.add(Button::quiet("Other")).clicked());
             None
         };
         assert_eq!(events(&[Key::Tab, Key::Enter], body), []);

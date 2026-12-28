@@ -1,80 +1,116 @@
 use eframe::egui::accesskit::Role;
-use eframe::egui::{
-    Align2, Color32, Painter, Rect, Response, Stroke, StrokeKind, Ui, Widget, vec2,
-};
+use eframe::egui::{Align2, Color32, Painter, Rect, Response, Ui, Widget, vec2};
 
-use super::interaction::{allocate, click_area, focus_ring};
+use super::interaction::{allocate, click_area, rounded_focus_ring, solid_painter};
 use super::{sizes, theme};
 
-/// How much of a filled button's colour is left under the pointer.
-const HOVER_STRENGTH: f32 = 0.85;
+#[derive(Clone, Copy)]
+enum Kind {
+    Black,
+    Quiet,
+    Danger,
+}
 
 /// A text button.
 #[must_use = "add it with `ui.add`"]
 pub struct Button<'a> {
     label: &'a str,
-    fill: Color32,
-    text: Color32,
-    line: Color32,
+    kind: Kind,
+    small: bool,
 }
 
 impl<'a> Button<'a> {
-    /// The main action of a dialog.
-    pub fn red(label: &'a str) -> Self {
-        Self::filled(label, theme::DANGER)
-    }
-
-    /// The main action of a screen without a dialog, or the selected one of several options.
+    /// The main action.
     pub fn black(label: &'a str) -> Self {
-        Self::filled(label, theme::INK)
+        Self::of(label, Kind::Black)
     }
 
     /// Everything else.
-    pub fn outlined(label: &'a str) -> Self {
-        Self {
-            label,
-            fill: theme::SURFACE,
-            text: theme::INK,
-            line: theme::INK,
-        }
+    pub fn quiet(label: &'a str) -> Self {
+        Self::of(label, Kind::Quiet)
     }
 
-    fn filled(label: &'a str, color: Color32) -> Self {
+    /// An action that destroys something.
+    pub fn danger(label: &'a str) -> Self {
+        Self::of(label, Kind::Danger)
+    }
+
+    /// Lower, with round ends.
+    pub fn small(mut self) -> Self {
+        self.small = true;
+        self
+    }
+
+    fn of(label: &'a str, kind: Kind) -> Self {
         Self {
             label,
-            fill: color,
-            text: theme::ON_INK,
-            line: color,
+            kind,
+            small: false,
         }
     }
 }
 
 impl Widget for Button<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
-        let rect = allocate(ui, vec2(ui.available_width(), sizes::ACTION_HEIGHT));
+        let (height, radius) = if self.small {
+            (sizes::SMALL_HEIGHT, sizes::RADIUS_PILL)
+        } else {
+            (sizes::ACTION_HEIGHT, sizes::RADIUS_CONTROL)
+        };
+        let rect = allocate(ui, vec2(ui.available_width(), height));
         let id = ui.scope_id().with(self.label);
         let response = click_area(ui, rect, id, Role::Button, self.label);
-        self.paint(ui.painter(), rect, &response);
+
+        let (fill, text) = if ui.is_enabled() {
+            self.colors(ui, &response)
+        } else {
+            (theme::PAGE, theme::INK_DISABLED)
+        };
+        let painter = solid_painter(ui);
+        paint_face(&painter, rect, radius, fill, self.label, text);
+        rounded_focus_ring(&painter, rect, radius, &response, theme::INK);
         response
     }
 }
 
 impl Button<'_> {
-    pub(super) fn paint(&self, painter: &Painter, rect: Rect, response: &Response) {
-        let is_filled = self.fill == self.line;
-        let (fill, line) = match (response.hovered(), is_filled) {
-            (true, true) => {
-                let faded = self.fill.gamma_multiply(HOVER_STRENGTH);
-                (faded, Stroke::NONE)
-            }
-            (true, false) => (self.fill, Stroke::new(sizes::STRONG_LINE, self.line)),
-            (false, _) => (self.fill, Stroke::new(sizes::LINE, self.line)),
+    /// The fill and the text colour of an enabled button.
+    fn colors(&self, ui: &Ui, response: &Response) -> (Color32, Color32) {
+        let ground = theme::ground(ui);
+        let ([rest, hover, pressed], text) = match self.kind {
+            Kind::Black => (
+                [theme::INK, theme::INK_SOFT, theme::INK_PRESSED],
+                theme::ON_INK,
+            ),
+            Kind::Quiet => ([ground.rest, ground.hover, ground.pressed], theme::INK),
+            Kind::Danger => (
+                [theme::DANGER, theme::DANGER_HOVER, theme::DANGER_PRESSED],
+                theme::ON_DANGER,
+            ),
         };
-        painter.rect(rect, 0.0, fill, line, StrokeKind::Inside);
-        let width = rect.width() - 2.0 * sizes::PART_GAP;
-        let galley = theme::BUTTON.layout_line(painter, self.label, self.text, width);
-        let text = Align2::CENTER_CENTER.anchor_size(rect.center(), galley.size());
-        painter.galley(text.min, galley, self.text);
-        focus_ring(painter, rect, response, theme::DANGER);
+        let fill = if response.is_pointer_button_down_on() {
+            pressed
+        } else if response.hovered() {
+            hover
+        } else {
+            rest
+        };
+        (fill, text)
     }
+}
+
+/// A rounded block with `label` centred on it: the face of a button and of a choice.
+pub(super) fn paint_face(
+    painter: &Painter,
+    rect: Rect,
+    radius: f32,
+    fill: Color32,
+    label: &str,
+    text: Color32,
+) {
+    painter.rect_filled(rect, radius, fill);
+    let width = rect.width() - 2.0 * sizes::PART_GAP;
+    let galley = theme::BUTTON.layout_line(painter, label, text, width);
+    let place = Align2::CENTER_CENTER.anchor_size(rect.center(), galley.size());
+    painter.galley(place.min, galley, text);
 }
