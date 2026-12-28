@@ -106,8 +106,13 @@ try {
     $denied = & $Rig.RunAs $attacker "try { [IO.File]::WriteAllText('$target\x', 'x'); 'WROTE' } catch { 'DENIED' }"
     if ($denied -notmatch '^DENIED') { return "ERROR: ($Swap) the member can already write to the protected folder: $denied" }
 
-    $seen = (& $Rig.RunAs $attacker ($prefix + $attack) | Out-String).Trim()
-    if (& $isLink $target) { return "VULNERABLE: ($Swap) the member's vault is mounted on the protected folder: $seen" }
+    # The look whether the folder is held can itself be in the service's way, which then refuses the vault (error 32)
+    # before there was anything to swap. That says nothing, so it is tried again; it never counts as SAFE.
+    foreach ($try in 1..5) {
+        $seen = (& $Rig.RunAs $attacker ($prefix + $attack) | Out-String).Trim()
+        if (& $isLink $target) { return "VULNERABLE: ($Swap) the member's vault is mounted on the protected folder: $seen" }
+        if ($seen -notmatch 'SWAP none' -or $seen -notmatch '\(os error 32\)') { break }
+    }
     if ($seen -match 'SWAP ok') { return "SAFE: ($Swap) swapped in time, but nothing was mounted on the protected folder: $seen" }
     if ($seen -match 'junction or symbolic link') { return "SAFE: ($Swap) the service refused the mount folder: $seen" }
     return "ERROR: ($Swap) inconclusive: $seen"

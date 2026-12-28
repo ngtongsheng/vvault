@@ -95,10 +95,15 @@ function Invoke-OldVaultTest([ValidateSet('Create', 'Open')][string]$Phase, [psc
     return "PASS the baseline's vaults opened as a folder and as drive $($Letter):, read back, off"
 }
 
-# Ends the service as a crash does and waits until Windows has started it again.
-function Restart-CrashedService {
+# Ends the service as a crash does and waits until it runs again, started by Windows or, if it does not, by this.
+function Restart-CrashedService([bool]$StartsItself) {
     $old = (Get-CimInstance Win32_Service -Filter "Name='vvault'").ProcessId
     Stop-Process -Id $old -Force
+    if (-not $StartsItself) {
+        # A start is ignored while Windows still takes the service for running.
+        [void](Wait-Until -Seconds 30 -Condition { (Get-Service vvault).Status -eq 'Stopped' })
+        Start-Service vvault
+    }
     $back = Wait-Until -Seconds 120 -Condition {
         (Get-CimInstance Win32_Service -Filter "Name='vvault'").ProcessId -notin $old, 0 -and
         [IO.Directory]::GetFiles('\\.\pipe\') -contains '\\.\pipe\vvault'
@@ -107,8 +112,10 @@ function Restart-CrashedService {
 }
 
 # The service ends while a vault is on. The vault has to turn on again with its files, at once and after an "off", which
-# must not leave the folder as a link. Every kind and both ways run, whatever the ones before did.
-function Invoke-CrashTest([pscredential]$Member, [string]$WorkRoot, [scriptblock]$RunAs, [string[]]$Kinds) {
+# must not leave the folder as a link. $StartsItself: Windows has to start the service again, which 0.4.1 did not ask
+# for; there the test starts it, or everything after this would fail. Every kind and both ways run, whatever the ones
+# before did.
+function Invoke-CrashTest([pscredential]$Member, [string]$WorkRoot, [scriptblock]$RunAs, [string[]]$Kinds, [bool]$StartsItself) {
     . (Join-Path $PSScriptRoot 'volume-lookup.ps1')
     $dir = Join-Path $WorkRoot 'crash'
     $environment = Get-VaultEnvironment $dir
@@ -125,7 +132,7 @@ function Invoke-CrashTest([pscredential]$Member, [string]$WorkRoot, [scriptblock
                 if (-not $failed) {
                     $guid = Get-VolumeGuid $mount
                     $clock = [Diagnostics.Stopwatch]::StartNew()
-                    Restart-CrashedService
+                    Restart-CrashedService $StartsItself
                     Write-Log "crash | $kind, first $way | the service runs again after $([int]$clock.Elapsed.TotalSeconds) s; the folder is a: $(Get-FolderKind $mount)"
                     if ($way -eq 'off') {
                         $failed = Invoke-VaultSteps $Member $RunAs $environment @($v.Off)

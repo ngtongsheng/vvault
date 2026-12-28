@@ -637,7 +637,7 @@ function Invoke-Build([string]$Label, [string]$Msi, [object[]]$Cases, [pscredent
     }
     # Released versions up to 0.4.1 may fail it, which is only noted.
     $kinds = $(if ($Label -eq 'fixed') { 'shared', 'ntfs' } else { 'ntfs' })
-    $crash = Invoke-CrashTest $Members[0] $WorkRoot $runAs $kinds
+    $crash = Invoke-CrashTest $Members[0] $WorkRoot $runAs $kinds ($Label -eq 'fixed')
     Write-Log "RESULT $Label crash $crash"
     $old = 'PASS not asked for'
     if ($CaseSet -eq 'All') {
