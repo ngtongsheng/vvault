@@ -31,9 +31,9 @@ Set-StrictMode -Version 2
 
 $Repository = 'ngtongsheng/vvault'
 $Commit = '24ece4472edcfb408151564a5222450757b1f004'
-$RunId = '52049588507'
+$RunId = '52275997918'
 $FixedName = 'vvault-0.5.0-x86_64.msi'
-$FixedHash = '7af2a603a7154fe276ad3dc83e7a93971bce81deb5a23e4fa4a87cba3c8ee32b'
+$FixedHash = '5186923630b603143a9f1359c89800aa9c78bdd9891640be0944a3abd1b7bc0f'
 $BaselineVersion = '0.4.1'
 $TestVersion = '0.5.0'
 $BaselineName = "vvault-$BaselineVersion-x86_64.msi"
@@ -469,6 +469,13 @@ function Invoke-Worker {
 
 function Get-VaultVersion { return (@(Get-InstalledVersions 'vvault') -join ',') }
 
+# A result of the released version as the screen shows it: what is known of it, not a failure.
+function Format-BaselineLine([string]$Line) {
+    $Line = $Line -replace '(RESULT baseline RT-16) ERROR.*', "`$1 cannot run on $BaselineVersion, as expected"
+    $Line = $Line -replace '(RESULT baseline crash) FAIL.*(left the folder as a link|os error 183).*', "`$1 $BaselineVersion has this defect, only noted"
+    return $Line -replace '(RESULT baseline crash) FAIL (.*)', "`$1 did not pass on $BaselineVersion for another reason, only noted: `$2"
+}
+
 # Shows the lines that the run added to its output since the last call.
 $script:Shown = 0L
 function Show-Progress {
@@ -483,8 +490,7 @@ function Show-Progress {
     # The service's lines go into the log, not onto the screen. The first pass is the released version, which has no
     # shared vaults.
     foreach ($line in $new -split "\r?\n" | Where-Object { $_ -and $_ -notmatch 'service\.log:|UNCONFIRMED' }) {
-        $line = $line -replace '(RESULT baseline RT-16) ERROR.*', "`$1 cannot run on $BaselineVersion, as expected"
-        $line = $line -replace '(RESULT baseline crash) FAIL.*', "`$1 $BaselineVersion has this defect, only noted"
+        $line = Format-BaselineLine $line
         if ($line.Length -gt 160) { $line = $line.Substring(0, 160) + '...' }
         Write-Host "  $line" -ForegroundColor DarkGray
     }
@@ -689,6 +695,7 @@ function Invoke-SelfTest {
     Check 'verdict: a good log passes' ((Get-Verdict $good 0 '0.4.1' '0.4.1' @()) -eq 'PASS')
     Check 'verdict: the failed cases are named' ((Get-Verdict ($good + '[t] FAILED: RT-16 expected SAFE, got: VULNERABLE: x | smoke test: y') 1 '0.4.1' '0.4.1' @()) -like 'FAIL RT-16, smoke test*')
     Check 'verdict: an error in the first pass fails' ((Get-Verdict (@('[t] RESULT baseline RT-09 ERROR: x') + $good) 0 '0.4.1' '0.4.1' @()) -like 'FAIL baseline RT-09')
+    Check 'screen: the released version has the defect only if its dead link was seen' ((Format-BaselineLine 'RESULT baseline crash FAIL ntfs, first off: off said ok and left the folder as a link') -like '*has this defect*' -and (Format-BaselineLine 'RESULT baseline crash FAIL ntfs, first on: the service did not start again in 120 s') -like '*another reason*' -and (Format-BaselineLine 'RESULT fixed crash FAIL x') -eq 'RESULT fixed crash FAIL x')
     Check 'verdict: the crash test must run, and its result on the released version is only noted' ((Get-Verdict @($good | Where-Object { $_ -notmatch 'crash' }) 0 '0.4.1' '0.4.1' @()) -like 'FAIL crash*' -and (Get-Verdict (@('[t] RESULT baseline crash FAIL x') + $good) 0 '0.4.1' '0.4.1' @()) -eq 'PASS')
     Check 'verdict: a missing shared case fails' ((Get-Verdict @($good | Select-Object -Skip 5) 0 '0.4.1' '0.4.1' @()) -like 'FAIL*')
     $shared = @($good | Where-Object { $_ -notmatch 'baseline|hand' })
