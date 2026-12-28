@@ -139,6 +139,8 @@ You choose the kind when you make the vault and cannot change it later. To make 
 
 A shared vault holds exFAT, which both systems read. It is at least 32 MB. **exFAT has no journal:** a crash, a power cut or an unplugged disk can damage files more easily than in an NTFS vault, so keep a backup.
 
+**On Windows, a power cut or a Windows crash while a vault is on may lose or damage what you saved last, in both kinds of vault.** This has not been tested. Turn a vault off when you are done with it.
+
 **Vault v0.4.1 and older** cannot open a shared vault. They say `corrupt vault header: unknown guest filesystem 3`. The file is not damaged and they do not change it: update Vault on that computer.
 
 ### The mount folder rule on a Mac

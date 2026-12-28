@@ -110,6 +110,9 @@ at its next start.
 network share, and on Windows a connection that stays away until Windows drops the disk, and policies for removable
 drives. A logout on the Mac was only imitated, by killing the processes.
 
+On Windows, a power cut or a Windows crash while a vault is on, of either kind, may lose or damage what was saved last,
+even if the program made sure that it was saved. This follows from the code and was not measured.
+
 ## Known limitations
 - The Vault window cannot wipe every copy of a password you enter. Its own password buffer never moves and is wiped
   when dropped, and egui's text field is given only bullets. Not wiped: the typed, pasted or IME-composed text that
