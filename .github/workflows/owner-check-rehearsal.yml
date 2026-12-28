@@ -23,11 +23,8 @@ jobs:
           # Like the owner's PC: no HotplugSecureOpen, and Windows does not list the folder after a disk restarts.
           - { name: list-forgets, os: windows-2025, only: both, forget: list, default-setting: true }
           - { name: folder-forgets, os: windows-2025, only: both, forget: folder, default-setting: true }
-          # A real Windows 11. The x64 program runs emulated, if it installs at all.
-          - { name: windows-11, os: windows-11-arm, only: both, forget: '', default-setting: true }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.name == 'windows-11' }}
     timeout-minutes: 90
     defaults:
       run:
@@ -187,11 +184,7 @@ jobs:
           retention-days: 7
 
   forgotten-folder:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2025, windows-11-arm]
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-2025
     timeout-minutes: 25
     defaults:
       run:
