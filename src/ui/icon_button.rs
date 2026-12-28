@@ -53,7 +53,7 @@ impl Widget for IconButton<'_> {
             theme::INK
         });
         self.icon.paint(ui.painter(), rect.center(), color);
-        let ring = self.tint.unwrap_or(theme::RED);
+        let ring = self.tint.unwrap_or(theme::DANGER);
         focus_ring(ui.painter(), rect.shrink(RING_INSET), &response, ring);
         response
     }

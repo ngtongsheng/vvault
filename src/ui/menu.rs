@@ -68,8 +68,8 @@ fn show_items<T>(ui: &mut Ui, items: Vec<Item<'_, T>>) -> Option<T> {
     ui.painter().rect(
         frame,
         0.0,
-        theme::WHITE,
-        Stroke::new(sizes::RAISED_BORDER, theme::BLACK),
+        theme::SURFACE,
+        Stroke::new(sizes::RAISED_BORDER, theme::INK),
         StrokeKind::Inside,
     );
     let inner = frame.shrink(sizes::RAISED_BORDER);
@@ -98,7 +98,7 @@ fn show_item(ui: &Ui, rect: Rect, label: &str, tone: Tone) -> bool {
         let bar = Rect::from_min_size(rect.min, vec2(HOVER_BAR, rect.height()));
         painter.rect_filled(bar, 0.0, color);
     }
-    focus_ring(painter, rect.shrink(RING_INSET), &response, theme::RED);
+    focus_ring(painter, rect.shrink(RING_INSET), &response, theme::DANGER);
     response.clicked()
 }
 

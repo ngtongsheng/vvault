@@ -17,14 +17,14 @@ pub fn show(ui: &mut Ui) -> bool {
 
     let title = ui
         .scope_builder(UiBuilder::new().max_rect(content), |ui| {
-            ui.add(PageTitle::large("Vault"))
+            ui.add(PageTitle::new("Vault"))
         })
         .inner;
     theme::LEAD.paint(
         ui.painter(),
         pos2(left, title.rect.bottom() + 10.0),
         "Password-locked vault files for Windows and Mac.",
-        theme::BLACK,
+        theme::INK,
         width,
     );
 
@@ -44,7 +44,7 @@ pub fn show(ui: &mut Ui) -> bool {
         ui.painter(),
         pos2(left, y + 16.0),
         "Made with Rust",
-        theme::BLACK,
+        theme::INK,
         width,
     );
 

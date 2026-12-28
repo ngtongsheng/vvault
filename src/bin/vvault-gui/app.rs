@@ -134,7 +134,7 @@ impl eframe::App for VaultApp {
         }
         self.keep_open_while_creating(ui.ctx());
 
-        ui.painter().rect_filled(ui.max_rect(), 0.0, theme::WHITE);
+        ui.painter().rect_filled(ui.max_rect(), 0.0, theme::PAGE);
         match title_bar::show(ui) {
             Some(title_bar::Asked::About) => self.state.open_about(),
             Some(title_bar::Asked::AddFile) => self.add_file(frame),
@@ -159,6 +159,6 @@ impl eframe::App for VaultApp {
     }
 
     fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
-        theme::WHITE.to_normalized_gamma_f32()
+        theme::PAGE.to_normalized_gamma_f32()
     }
 }

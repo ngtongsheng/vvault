@@ -28,23 +28,23 @@ impl Widget for PathField<'_> {
 
         let painter = ui.painter();
         let line = if response.hovered() {
-            Stroke::new(sizes::STRONG_LINE, theme::BLACK)
+            Stroke::new(sizes::STRONG_LINE, theme::INK)
         } else {
             theme::ink_line()
         };
         painter.rect_stroke(rect, 0.0, line, StrokeKind::Inside);
         let path = self.path.display().to_string();
         let width = rect.width() - Icon::SIZE - 3.0 * sizes::FIELD_PADDING;
-        let galley = theme::BUTTON.layout_line(painter, &path, theme::BLACK, width);
+        let galley = theme::BUTTON.layout_line(painter, &path, theme::INK, width);
         let top = rect.center().y - galley.size().y / 2.0;
         painter.galley(
             pos2(rect.left() + sizes::FIELD_PADDING, top),
             galley,
-            theme::BLACK,
+            theme::INK,
         );
         let icon = rect.right() - sizes::FIELD_PADDING - Icon::SIZE / 2.0;
-        Icon::Folder.paint(painter, pos2(icon, rect.center().y), theme::BLACK);
-        focus_ring(painter, rect, &response, theme::RED);
+        Icon::Folder.paint(painter, pos2(icon, rect.center().y), theme::INK);
+        focus_ring(painter, rect, &response, theme::DANGER);
         response
     }
 }

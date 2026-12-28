@@ -21,20 +21,20 @@ pub struct Button<'a> {
 impl<'a> Button<'a> {
     /// The main action of a dialog.
     pub fn red(label: &'a str) -> Self {
-        Self::filled(label, theme::RED)
+        Self::filled(label, theme::DANGER)
     }
 
     /// The main action of a screen without a dialog, or the selected one of several options.
     pub fn black(label: &'a str) -> Self {
-        Self::filled(label, theme::BLACK)
+        Self::filled(label, theme::INK)
     }
 
     /// Everything else.
     pub fn outlined(label: &'a str) -> Self {
         Self {
             label,
-            fill: theme::WHITE,
-            text: theme::BLACK,
+            fill: theme::SURFACE,
+            text: theme::INK,
             line: theme::INK,
         }
     }
@@ -43,7 +43,7 @@ impl<'a> Button<'a> {
         Self {
             label,
             fill: color,
-            text: theme::WHITE,
+            text: theme::ON_INK,
             line: color,
         }
     }
@@ -75,6 +75,6 @@ impl Button<'_> {
         let galley = theme::BUTTON.layout_line(painter, self.label, self.text, width);
         let text = Align2::CENTER_CENTER.anchor_size(rect.center(), galley.size());
         painter.galley(text.min, galley, self.text);
-        focus_ring(painter, rect, response, theme::RED);
+        focus_ring(painter, rect, response, theme::DANGER);
     }
 }

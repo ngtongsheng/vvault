@@ -69,7 +69,7 @@ impl<'a, T: Copy + PartialEq> Segmented<'a, T> {
                     .rect_stroke(rect, 0.0, outline, StrokeKind::Inside);
             }
             if let Some((rect, response)) = focused {
-                focus_ring(ui.painter(), rect, &response, theme::RED);
+                focus_ring(ui.painter(), rect, &response, theme::DANGER);
             }
             picked
         })

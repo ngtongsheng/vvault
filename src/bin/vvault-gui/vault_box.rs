@@ -29,8 +29,8 @@ pub struct Responses {
 
 pub fn height(painter: &Painter, face: &Face, width: f32) -> f32 {
     let inner = width - 2.0 * PADDING;
-    let name = theme::TILE_TITLE.layout(painter, face.name, theme::BLACK, inner);
-    let line = theme::TILE_LINE.layout(painter, &face.line, theme::BLACK, inner);
+    let name = theme::TILE_TITLE.layout(painter, face.name, theme::INK, inner);
+    let line = theme::TILE_LINE.layout(painter, &face.line, theme::INK, inner);
     let text = name.size().y + LINE_GAP + line.size().y;
     (MENU_HEIGHT + text + PADDING).max(MIN_HEIGHT)
 }
@@ -38,9 +38,14 @@ pub fn height(painter: &Painter, face: &Face, width: f32) -> f32 {
 /// Draws the box in `rect`. `menu` shows the `···` button, which a vault still being created has not.
 pub fn show(ui: &mut Ui, rect: Rect, face: &Face, enabled: bool, menu: bool) -> Responses {
     let (fill, text, line, hover) = if face.on {
-        (theme::RED, theme::WHITE, theme::RED, theme::WHITE)
+        (
+            theme::DANGER,
+            theme::ON_DANGER,
+            theme::DANGER,
+            theme::ON_DANGER,
+        )
     } else {
-        (theme::WHITE, theme::BLACK, theme::INK, theme::RED)
+        (theme::SURFACE, theme::INK, theme::INK, theme::DANGER)
     };
     let id = Id::unique(("vault", face.name));
     let action = if face.on { "Turn off" } else { "Turn on" };
@@ -66,7 +71,7 @@ pub fn show(ui: &mut Ui, rect: Rect, face: &Face, enabled: bool, menu: bool) -> 
             StrokeKind::Inside,
         );
     }
-    focus_ring(painter, rect, &response, theme::BLACK);
+    focus_ring(painter, rect, &response, theme::INK);
 
     let inner = rect.shrink(PADDING);
     let state = theme::TILE_LINE.layout(painter, &face.line, text, inner.width());

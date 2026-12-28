@@ -18,6 +18,6 @@ impl<'a> ErrorText<'a> {
 
 impl Widget for ErrorText<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
-        text_block(ui, theme::ERROR, self.text, theme::RED, Role::Alert)
+        text_block(ui, theme::ERROR, self.text, theme::DANGER, Role::Alert)
     }
 }

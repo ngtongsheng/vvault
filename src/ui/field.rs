@@ -16,10 +16,10 @@ pub fn forget_input(ctx: &Context, id: Id) {
 pub(super) fn show(ui: &mut Ui, label: &str, id: Option<Id>, edit: TextEdit<'_>) -> Response {
     let id = id.unwrap_or_else(|| ui.scope_id().with(label));
     let width = ui.available_width();
-    let caption = theme::LABEL.layout(ui.painter(), label, theme::BLACK, width);
+    let caption = theme::LABEL.layout(ui.painter(), label, theme::INK, width);
     let box_top = caption.size().y + sizes::LABEL_GAP;
     let area = allocate(ui, vec2(width, box_top + sizes::FIELD_HEIGHT));
-    ui.painter().galley(area.min, caption, theme::BLACK);
+    ui.painter().galley(area.min, caption, theme::INK);
     let rect = Rect::from_min_max(area.min + vec2(0.0, box_top), area.max);
 
     // egui's `TextEdit` still takes keys while its `Ui` is disabled if it has the focus.
@@ -28,12 +28,12 @@ pub(super) fn show(ui: &mut Ui, label: &str, id: Option<Id>, edit: TextEdit<'_>)
         .id(id)
         .frame(Frame::NONE)
         .font(theme::INPUT.font())
-        .text_color(theme::BLACK)
+        .text_color(theme::INK)
         .align(Align2::LEFT_CENTER)
         .desired_width(f32::INFINITY);
     let response = ui.place(rect.shrink2(vec2(sizes::FIELD_PADDING, sizes::LINE)), edit);
     let border = if response.has_focus() {
-        Stroke::new(sizes::STRONG_LINE, theme::BLACK)
+        Stroke::new(sizes::STRONG_LINE, theme::INK)
     } else {
         theme::ink_line()
     };

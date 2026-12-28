@@ -36,7 +36,7 @@ struct Gallery {
 
 impl eframe::App for Gallery {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
-        ui.painter().rect_filled(ui.max_rect(), 0.0, theme::WHITE);
+        ui.painter().rect_filled(ui.max_rect(), 0.0, theme::PAGE);
         egui::Frame::NONE
             .inner_margin(sizes::EDGE_MARGIN)
             .show(ui, |ui| {

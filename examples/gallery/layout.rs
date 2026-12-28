@@ -119,7 +119,6 @@ fn page_titles(ui: &mut Ui) {
     ui.add(Caption::new("Page titles"));
     ui.add(PageTitle::new("3 items").status("All saved", Tone::Normal));
     ui.add(PageTitle::new("1 problem").status("The last change was not saved", Tone::Danger));
-    ui.add(PageTitle::large("About"));
     ui.add(PageTitle::new("A title that is long enough to wrap"));
     ui.add_space(sizes::FIELD_GAP);
 }

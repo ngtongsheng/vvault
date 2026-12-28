@@ -41,7 +41,7 @@ strip "$programs/vvault-mount-guard"
 sed "s/@VERSION@/$version/g" packaging/macos/Info.plist >"$app/Contents/Info.plist"
 plutil -lint -s "$app/Contents/Info.plist"
 install -m 644 LICENSE-MIT LICENSE-APACHE "$resources/"
-install -m 644 assets/fonts/OFL.txt "$resources/OFL-Inter.txt"
+install -m 644 assets/fonts/OFL.txt "$resources/OFL-Bricolage.txt"
 for size in 16 32 128 256; do
     sips -z "$size" "$size" docs/images/icon.png --out "$out/vault.iconset/icon_${size}x$size.png" >/dev/null
 done

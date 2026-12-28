@@ -118,4 +118,4 @@ Every command takes `--json`, reads the password from stdin with `--password-std
 
 ## Licence
 
-Dual licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option. The window embeds the Inter font, under the [SIL Open Font License](assets/fonts/OFL.txt).
+Dual licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option. The window embeds the Bricolage Grotesque font, under the [SIL Open Font License](assets/fonts/OFL.txt).

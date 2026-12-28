@@ -24,12 +24,12 @@ impl Widget for Alert<'_> {
         let width = ui.available_width();
         let inset = vec2(PADDING_X + sizes::LINE, PADDING_Y + sizes::LINE);
         let text_width = width - 2.0 * inset.x;
-        let galley = theme::DIALOG_BODY.layout(ui.painter(), self.text, theme::RED, text_width);
+        let galley = theme::DIALOG_BODY.layout(ui.painter(), self.text, theme::DANGER, text_width);
         let rect = allocate(ui, vec2(width, galley.size().y + 2.0 * inset.y));
-        let line = Stroke::new(sizes::LINE, theme::RED);
+        let line = Stroke::new(sizes::LINE, theme::DANGER);
         ui.painter()
             .rect_stroke(rect, 0.0, line, StrokeKind::Inside);
-        ui.painter().galley(rect.min + inset, galley, theme::RED);
+        ui.painter().galley(rect.min + inset, galley, theme::DANGER);
         describe(ui, rect, Role::Note, self.text)
     }
 }

@@ -30,9 +30,9 @@ impl Widget for StepBar {
             let min = rect.min + vec2(index as f32 * (width + GAP), 0.0);
             let segment = Rect::from_min_size(min, vec2(width, rect.height()));
             let (fill, line) = if index < self.current {
-                (theme::BLACK, theme::BLACK)
+                (theme::INK, theme::INK)
             } else {
-                (theme::WHITE, theme::INK)
+                (theme::SURFACE, theme::INK)
             };
             ui.painter()
                 .rect(segment, 0.0, fill, (sizes::LINE, line), StrokeKind::Inside);

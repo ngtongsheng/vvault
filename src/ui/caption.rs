@@ -18,6 +18,6 @@ impl<'a> Caption<'a> {
 
 impl Widget for Caption<'_> {
     fn ui(self, ui: &mut Ui) -> Response {
-        text_block(ui, theme::LABEL, self.text, theme::BLACK, Role::Label)
+        text_block(ui, theme::LABEL, self.text, theme::INK, Role::Label)
     }
 }

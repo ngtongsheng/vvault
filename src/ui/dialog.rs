@@ -90,8 +90,8 @@ impl<'a> Dialog<'a> {
         ui.painter().rect(
             frame,
             0.0,
-            theme::WHITE,
-            Stroke::new(sizes::RAISED_BORDER, theme::BLACK),
+            theme::SURFACE,
+            Stroke::new(sizes::RAISED_BORDER, theme::INK),
             StrokeKind::Inside,
         );
         let inner = frame.shrink(sizes::RAISED_BORDER);
@@ -174,7 +174,7 @@ fn show_body(
             let first = Frame::NONE
                 .inner_margin(margin)
                 .show(ui, |ui| {
-                    text_block(ui, theme::DIALOG_TITLE, title, theme::BLACK, Role::Heading);
+                    text_block(ui, theme::DIALOG_TITLE, title, theme::INK, Role::Heading);
                     ui.add_space(TITLE_GAP);
                     body(ui)
                 })

@@ -45,12 +45,12 @@ impl Widget for InfoRow<'_> {
         }
         line(rect.bottom());
         let top = rect.top() + TEXT_TOP;
-        let label = theme::ROW.layout(painter, self.label, theme::BLACK, width);
+        let label = theme::ROW.layout(painter, self.label, theme::INK, width);
         let room = width - label.size().x - sizes::CONTROL_GAP;
-        let value = theme::ROW.layout_line(painter, self.value, theme::BLACK, room);
-        painter.galley(pos2(rect.left(), top), label, theme::BLACK);
+        let value = theme::ROW.layout_line(painter, self.value, theme::INK, room);
+        painter.galley(pos2(rect.left(), top), label, theme::INK);
         let right = pos2(rect.right() - value.size().x, top);
-        painter.galley(right, value, theme::BLACK);
+        painter.galley(right, value, theme::INK);
         let name = format!("{}: {}", self.label, self.value);
         describe(ui, rect, Role::Label, &name)
     }

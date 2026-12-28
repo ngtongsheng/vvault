@@ -44,10 +44,10 @@ impl Actions {
         let painter = ui.painter();
         painter.rect_stroke(rect, 0.0, theme::ink_line(), StrokeKind::Inside);
         let text = format!("A control of your own, clicked {}", self.clicks);
-        let galley = theme::BUTTON.layout_line(painter, &text, theme::BLACK, rect.width());
+        let galley = theme::BUTTON.layout_line(painter, &text, theme::INK, rect.width());
         let at = Align2::CENTER_CENTER.anchor_size(rect.center(), galley.size());
-        painter.galley(at.min, galley, theme::BLACK);
-        focus_ring(painter, rect, &response, theme::RED);
+        painter.galley(at.min, galley, theme::INK);
+        focus_ring(painter, rect, &response, theme::DANGER);
     }
 
     fn menu(&mut self, ui: &mut Ui) {
@@ -92,10 +92,10 @@ fn tinted(ui: &mut Ui) {
     ui.add(Caption::new("Tinted, on a coloured surface"));
     let size = vec2(ui.available_width(), sizes::ACTION_HEIGHT);
     let rect = ui.allocate_space(size).1;
-    ui.painter().rect_filled(rect, 0.0, theme::RED);
+    ui.painter().rect_filled(rect, 0.0, theme::DANGER);
     let spot = Rect::from_center_size(rect.center(), sizes::ICON_BUTTON);
     ui.place(
         spot,
-        IconButton::new(Icon::More, "More, on red").tint(theme::WHITE),
+        IconButton::new(Icon::More, "More, on red").tint(theme::ON_DANGER),
     );
 }
