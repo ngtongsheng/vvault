@@ -9,6 +9,51 @@ and what an attacker-style review found in our own code.
 It describes Vault, a beta that no outside human has reviewed. [SECURITY.md](../SECURITY.md) has the short
 version of what it protects against and what it does not.
 
+## Overview
+
+- **Command.** `vvault` reads the vault list, asks for the password and runs the operation ([parts](#components-and-trust-boundaries)).
+- **Window.** `vvault-gui` does the same through the same library operations ([the window](#the-vault-window)).
+- **Service or Mac process.** It holds the keys while a vault is on: on Windows the vvault service
+  ([turning on](#turning-a-vault-on)), on a Mac one process per vault ([the Mac](#on-a-mac)).
+- **Vault file.** One encrypted file, all that is left while the vault is off ([layout](#the-vault-file)).
+
+## Parts
+
+One crate: a library plus the `vvault` and `vvault-gui` binaries.
+
+| Path | Holds |
+|---|---|
+| `src/main.rs`, `src/cli.rs`, `src/output.rs`, `src/console.rs` | the CLI: clap commands, JSON and human output, exit codes, prompts |
+| `src/bin/vvault-gui/` | the Vault window (`vvault-gui.exe`, egui): view state, screens, dialogs, the vault box, the worker |
+| `src/ui/` | `vvault::ui`: the components the window is built from, with their tokens and the password field; nothing about vaults |
+| `examples/gallery/` | every component in every state (`cargo run --example gallery`); never shipped |
+| `src/ops/` | status, create, add, on, off and delete, shared by the CLI and the window; prints and prompts nothing |
+| `src/vault/` | vault file format, Argon2id key derivation, AES-256-XTS sectors, page-locked keys |
+| `src/iscsi/` | the loopback iSCSI target, including one-way CHAP (`chap.rs`); used on Windows, plain TCP, so its tests run on both |
+| `src/windows/platform.rs`, `src/mac/platform.rs` | the same functions for each system: home and app folder, on, off, what is on, the file manager. `ops` calls only these, as `crate::platform` |
+| `src/windows/`: `service.rs`, `ipc.rs`, `server.rs` | the LocalSystem service, the named-pipe protocol, one target per vault that is on |
+| `src/windows/`: `mount.rs`, `storage.rs`, `volume_acl.rs`, `automount.rs`, `saved_settings.rs` | attach and detach through the Windows initiator (WMI), the volume access list, settings that are put back |
+| `src/mac/`: `server_client.rs`, `server.rs`, `opening.rs`, `run_folder.rs`, `served_file.rs`, `closing_note.rs` | on and off, the process that serves one vault, the order of opening, what a running vault leaves on disk, what the owner is told later |
+| `src/mac/`: `guarded_disk.rs`, `mount_guard.rs`, `mount-guard.c`, `private_folder.rs` | what keeps other accounts out of an open vault; run `scripts/mac/privacy.sh` and `scripts/mac/redteam/` after a change to these |
+| `src/registry.rs` | the per-user list of vaults, `%APPDATA%\vvault\vaults.toml` or `~/Library/Application Support/vvault/vaults.toml` |
+| `tests/` | `vault.rs`, `loopback.rs`, `cli.rs`, `redteam.rs` (red-team proofs of concept), `mac_mount.rs` (real mounts on a Mac: `cargo test --test mac_mount -- --ignored`) |
+| `scripts/` | `check.sh`, `audit.sh` (known problems in dependencies), `smoke.sh` (the built command and window in a temporary home), `install.sh` (the skill, not the program), MSI build and install test, `build-mac.sh` (the Mac app and zip), winget manifest, benchmark, two-vault run, red-team runner; `mac/` attacks an open vault from a second account |
+| `skills/vvault/` | the agent skill: driving Vault without a human |
+| `wix/`, `packaging/winget/`, `packaging/macos/` | MSI definition and its install-time script, winget manifest, the app's `Info.plist` |
+
+## Data and files
+
+- **Vault list**, one per user: `%APPDATA%\vvault\vaults.toml`, on a Mac
+  `~/Library/Application Support/vvault/vaults.toml`. Name, vault file, mount folder and drive letter if any; no password.
+- **Vault files**: one file per vault, by default `<name>.rsv` with its mount folder `<name>` in `%USERPROFILE%\vvault`,
+  on a Mac `~/vvault`. The layout is in [format.md](format.md).
+- **Service folder** (Windows): `service\` next to `vvault.exe` in `C:\Program Files\vvault`, which only SYSTEM and
+  Administrators can open. It holds `service.log`, rolled once to `service.log.1` at 1 MiB, the list of iSCSI portals
+  (`portals`), and the earlier values of settings of the PC while they are changed (`automount`, `new-volume-list`).
+- **Run folder** (Mac): one per opening of a vault, in `~/Library/Application Support/vvault/on.noindex`, closed to other
+  accounts. The NFS mount, a lock, the marks that `status` and `off` read, and a `log` of that opening are in it; it goes
+  when the vault is off. A note for the next `off` or `on` is left next to the run folders.
+
 ## The problem
 
 One program, with nothing else to install, should create a password-locked vault file, turn it on so the contents

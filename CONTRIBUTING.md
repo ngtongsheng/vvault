@@ -1,8 +1,10 @@
 # Contributing to Vault
 
-Vault runs on Windows and Mac. Build and test with Rust stable (pinned by `rust-toolchain.toml`; `mise install` gets it). A Mac needs Apple silicon, macOS 27 and the Xcode command line tools.
+Vault runs on Windows and Mac. Build and test with Rust stable (pinned by `rust-toolchain.toml`; `rustup` gets it). A Mac needs Apple silicon, macOS 27 and the Xcode command line tools.
 
 ## Before a pull request
+
+Pull requests go to `dev`; `main` moves only at a release.
 
 Run the full check (on Windows in Git Bash, not WSL):
 
@@ -10,7 +12,10 @@ Run the full check (on Windows in Git Bash, not WSL):
 bash scripts/check.sh
 ```
 
-It runs `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test`. If cargo is not on your PATH, prefix with `mise exec --`.
+It runs `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test`, and on Windows also type-checks the Mac code.
+
+- `bash scripts/audit.sh` looks for known security problems in the dependencies (needs `cargo-deny` and the network).
+- `bash scripts/smoke.sh` builds the command and the window and runs each once in a temporary home, with no vault turned on.
 
 ## Rules
 

@@ -7,7 +7,7 @@
 **Password-locked vault files for Windows and Mac: a normal folder while on, only an opaque file while off.**
 
 [![Latest release](https://img.shields.io/github/v/release/ngtongsheng/vvault)](https://github.com/ngtongsheng/vvault/releases/latest)
-[![CI](https://github.com/ngtongsheng/vvault/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ngtongsheng/vvault/actions/workflows/ci.yml)
+[![CI](https://github.com/ngtongsheng/vvault/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/ngtongsheng/vvault/actions/workflows/ci.yml)
 [![Licence: MIT OR Apache-2.0](https://img.shields.io/badge/licence-MIT%20OR%20Apache--2.0-blue)](#licence)
 
 [**Download for Windows 11 (x64) or macOS 27 (Apple silicon)**](https://github.com/ngtongsheng/vvault/releases/latest)
@@ -115,6 +115,11 @@ Those steps are for Windows. A Mac has no service: one process per vault serves 
 ## Automation
 
 Every command takes `--json`, reads the password from stdin with `--password-stdin`, and uses stable exit codes, so scripts and agents can drive Vault without prompts. See [skills/vvault/SKILL.md](skills/vvault/SKILL.md).
+
+## Development
+
+`bash scripts/check.sh` runs the checks; on Windows in Git Bash. Work lands on `dev`, and `main` moves only at a release.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the rules, [docs/architecture.md](docs/architecture.md#parts) the parts of the code.
 
 ## Licence
 
