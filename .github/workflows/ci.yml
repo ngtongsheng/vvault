@@ -1,13 +1,15 @@
+# Owned by project-template: change it there. Steps of this repo belong in scripts/check.sh and scripts/audit.sh.
 name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [dev]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
 concurrency:
-  group: "ci-${{ github.ref }}"
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -17,18 +19,22 @@ jobs:
   check:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          components: rustfmt, clippy
-          targets: aarch64-apple-darwin
-      - uses: Swatinem/rust-cache@v2.9.3
-      - name: Format
-        run: cargo fmt --all --check
-      - name: Clippy
-        run: cargo clippy --all-targets -- -D warnings
-      - name: Test
-        run: cargo test
-      # Type-checks the Mac code without a Mac; running it needs one.
-      - name: Check the Mac build
-        run: cargo check --all-targets --target aarch64-apple-darwin
+          workspaces: "."
+      - run: bash scripts/check.sh
+        shell: bash
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: "."
+      - run: cargo install cargo-deny --locked --version 0.22.3
+      - run: bash scripts/audit.sh
+        shell: bash
