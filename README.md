@@ -114,7 +114,7 @@ Those steps are for Windows. A Mac has no service: one process per vault serves 
 
 ## Automation
 
-Every command takes `--json`, reads the password from stdin with `--password-stdin`, and uses stable exit codes, so scripts and agents can drive Vault without prompts. See [docs/agents.md](docs/agents.md).
+Every command takes `--json`, reads the password from stdin with `--password-stdin`, and uses stable exit codes, so scripts and agents can drive Vault without prompts. See [skills/vvault/SKILL.md](skills/vvault/SKILL.md).
 
 ## Licence
 

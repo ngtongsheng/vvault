@@ -73,7 +73,7 @@ binaries. Dual licensed MIT OR Apache-2.0. Repository: https://github.com/ngtong
 - `README.md`: install and use. `SECURITY.md`: what is and is not protected, known limitations, how to report.
 - `docs/install.md`: install, update, uninstall and install problems. `docs/guide.md`: everyday tasks, messages and limits.
 - `docs/architecture.md`: how it works. `docs/format.md`: the vault file layout.
-- `docs/agents.md`: driving Vault without a human (`--json`, exit codes).
+- `skills/vvault/SKILL.md`: driving Vault without a human (`--json`, exit codes).
 - `docs/ui.md`: the components and how to add one; pictures of the gallery in `docs/images/`.
 - `docs/decisions.md`: behaviour decisions. `docs/debt.md`: known shortcuts. `docs/redteam.md`: the attacker-style review;
   `docs/redteam-mac.md`: the one of the Mac and shared vaults. `docs/release.md`: releasing, the Mac file too.
