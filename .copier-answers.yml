@@ -1,0 +1,18 @@
+# Written by Copier. Do not edit by hand; change an answer with `copier update -d name=value`.
+_commit: v1.4.0
+_src_path: gh:ngtongsheng/project-template
+audience: others
+ci_os: windows-latest
+ci_tag_os: []
+command: vvault
+copyright_holder: vvault contributors
+copyright_year: 2026
+default_branch: dev
+languages:
+- rust
+licence: mit-or-apache
+project_name: Vault
+rust_dir: .
+summary: A password-locked vault file that opens as a normal folder on Windows and
+    Mac.
+visibility: public

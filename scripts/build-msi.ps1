@@ -14,15 +14,8 @@ foreach ($tool in 'candle.exe', 'light.exe') {
   }
 }
 
-# cargo is on PATH on CI and in the user's cargo bin; fall back to mise for a plain shell.
-function Get-CargoCommand {
-  if (Get-Command cargo -ErrorAction SilentlyContinue) {
-    return @{ Exe = 'cargo'; Prefix = @() }
-  }
-  if (Get-Command mise -ErrorAction SilentlyContinue) {
-    return @{ Exe = 'mise'; Prefix = @('exec', '--', 'cargo') }
-  }
-  throw 'cargo not found on PATH and mise is not installed'
+if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
+  throw 'cargo not found on PATH; install Rust from https://rustup.rs'
 }
 
 $manifest = Get-Content -LiteralPath (Join-Path $RepoRoot 'Cargo.toml') -Raw
@@ -35,9 +28,8 @@ $ExpectedMsi = Join-Path $RepoRoot "target\wix\vvault-$Version-x86_64.msi"
 $env:WIX = $WixDir
 $env:PATH = "$WixDir;$env:PATH"
 
-$cargo = Get-CargoCommand
 $ErrorActionPreference = 'Continue'
-& $cargo.Exe @($cargo.Prefix) wix --bin-path $WixDir --nocapture 2>&1 | ForEach-Object { Write-Host "$_" }
+& cargo wix --bin-path $WixDir --nocapture 2>&1 | ForEach-Object { Write-Host "$_" }
 if ($LASTEXITCODE -ne 0) {
   throw "cargo wix failed with exit $LASTEXITCODE"
 }

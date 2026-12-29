@@ -33,7 +33,7 @@ On a Mac the window is the same, with its close and minimise buttons on the left
 
 <img src="images/window-mac.png" width="300" alt="The Vault window on a Mac: documents is on, photos and taxes are locked">
 
-**The command line:** open a terminal and type the command. It works on the same list of vaults as the window. To use Vault from scripts, see [Vault for agents](agents.md).
+**The command line:** open a terminal and type the command. It works on the same list of vaults as the window. To use Vault from scripts, see [Vault for agents](../skills/vvault/SKILL.md).
 
 ## Make a vault
 

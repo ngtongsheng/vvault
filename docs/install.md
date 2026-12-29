@@ -141,7 +141,7 @@ Messages from `on` and `off` are explained in the [user guide](guide.md#messages
 bash scripts/build-mac.sh
 ```
 
-**Windows:** Rust stable (pinned by `rust-toolchain.toml`; `mise install` fetches it).
+**Windows:** Rust stable (pinned by `rust-toolchain.toml`; `rustup` fetches it).
 
 ```
 cargo build --release     # target\release\vvault.exe and vvault-gui.exe

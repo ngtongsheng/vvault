@@ -11,21 +11,13 @@ $ToolsDir = Join-Path $env:LOCALAPPDATA 'vvault-tools'
 $WixDir = Join-Path $ToolsDir 'wix3'
 $WixZip = Join-Path $ToolsDir 'wix314-binaries.zip'
 
-# cargo is on PATH on CI and in this machine's cargo bin; fall back to mise for a plain shell.
-function Get-CargoCommand {
-  if (Get-Command cargo -ErrorAction SilentlyContinue) {
-    return @{ Exe = 'cargo'; Prefix = @() }
-  }
-  if (Get-Command mise -ErrorAction SilentlyContinue) {
-    return @{ Exe = 'mise'; Prefix = @('exec', '--', 'cargo') }
-  }
-  throw 'cargo not found on PATH and mise is not installed'
+if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
+  throw 'cargo not found on PATH; install Rust from https://rustup.rs'
 }
 
 function Get-CargoWixVersion {
-  $cargo = Get-CargoCommand
   $ErrorActionPreference = 'Continue'
-  $out = & $cargo.Exe @($cargo.Prefix) wix --version 2>&1
+  $out = & cargo wix --version 2>&1
   if ($LASTEXITCODE -ne 0) { return $null }
   $text = ($out | ForEach-Object { "$_" }) -join ' '
   if ($text -match '(\d+\.\d+\.\d+)') { return $Matches[1] }
@@ -62,9 +54,8 @@ if (-not (Test-WixInstalled)) {
 $installedCargoWix = Get-CargoWixVersion
 if ($installedCargoWix -ne $CargoWixVersion) {
   Write-Host "Installing cargo-wix $CargoWixVersion"
-  $cargo = Get-CargoCommand
   $ErrorActionPreference = 'Continue'
-  & $cargo.Exe @($cargo.Prefix) install cargo-wix --version $CargoWixVersion --locked --force 2>&1 |
+  & cargo install cargo-wix --version $CargoWixVersion --locked --force 2>&1 |
     ForEach-Object { Write-Host "$_" }
   if ($LASTEXITCODE -ne 0) { throw "cargo install cargo-wix failed with exit $LASTEXITCODE" }
   $ErrorActionPreference = 'Stop'

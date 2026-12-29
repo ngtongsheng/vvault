@@ -1,0 +1,3 @@
+[graph]
+# Only the systems Vault is built for, so advisories in Linux-only crates do not fail the audit.
+targets = ["x86_64-pc-windows-msvc", "aarch64-apple-darwin"]
