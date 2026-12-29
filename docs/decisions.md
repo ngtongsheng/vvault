@@ -1,21 +1,24 @@
 # Decisions
 
-Behaviour and design decisions, newest facts last within each entry. Where a later change replaced a decision, the entry
-ends with a "Superseded" line.
+Behaviour and design decisions, newest facts last within each entry. Each entry has a "Why:" line. Where a later change
+replaced a decision, the entry ends with a "Superseded" line and a "Replaced by:" line.
 
 ## 2026-12-16 · loopback iSCSI works with Windows' built-in initiator
 Tested first with a plain file and no crypto: the Microsoft initiator logged in to a std-only target on 127.0.0.1,
 the 64 MiB disk was initialised, formatted NTFS and written, and a 32 MiB file hashed the same after disconnect and
 reconnect (plain-file read about 530 MiB/s). No third-party driver is needed. This retired the main risk of the
 design.
+Why: without loopback iSCSI a mount would need a third-party driver, so this risk was tried first.
 
 ## 2026-12-16 · own minimal iSCSI target, no library
 Ladder check on crates.io: `iscsi-target` 1.0.0 (one release, about 200 downloads, tested only against Linux
 open-iscsi, pulls rand 0.8, md5, thiserror 1) and `snowscsi` 0.2.0 (56 downloads, embedded/USB/CD-ROM focus).
 Neither is small and widely used, and neither was proven against the Microsoft initiator. Wrote a std-only target in
 `src/iscsi/`: no digests, one connection per session, ERL 0, InitialR2T=Yes, one LUN of 512-byte blocks.
+Why: neither library was small and widely used, and neither was proven against the Microsoft initiator.
 Superseded in part: the first version had no authentication; normal sessions now need one-way CHAP with a fresh
 secret per `on` (2026-12-21, `docs/redteam.md` RT-01).
+Replaced by: in part: no authentication. Normal sessions now need one-way CHAP (`docs/redteam.md` RT-01).
 
 ## 2026-12-16 · static review: verdict proceed, findings fixed
 Full static review of about 4,000 lines; 53 tests passed, `clippy --all-targets -D warnings` and `fmt --check` clean.
@@ -29,9 +32,13 @@ redacted from Debug, logs and JSON parse errors. Findings:
 - Low: `receive_write_data` deferred non-DATA_OUT PDUs with no cap.
 - Low: `Registry::save` wrote `app_dir()` regardless of the folder `load_from` used.
 - Nit: the KDF ran before the socket bind.
+
+Why: crypto and format were correct and well tested, so the findings did not stand against going on.
 Superseded: all fixed by 2026-12-16. See "service acts on vault paths only as the client" below; `off` now stops the
 server and drops the keys even if detach fails and says "is not on" for a vault that is not on; the deferral is
 capped; `Registry::save` writes the folder it loaded from; the port is bound before the KDF runs.
+Replaced by: 2026-12-16 · service acts on vault paths only as the client, for the service finding; the other findings
+are fixed as the line above says.
 
 ## 2026-12-16 · v1 ships password-only; keyfile is the first optional factor
 A second factor only helps if it feeds key derivation (a post-unlock check is bypassed by anyone with the file and
@@ -40,6 +47,7 @@ user, and every hard factor adds a lockout path. Decision: ship password-only an
 header so a factor can land later without a format rewrite. Order if added: keyfile (cheap, VeraCrypt parity), then
 FIDO2 (portable hardware). TPM or Windows Hello was rejected as the first factor: it is machine-bound, which
 conflicts with opening a vault on another machine.
+Why: for a personal local vault a second factor adds little and each hard one adds a way to be locked out.
 
 ## 2026-12-16 · future macOS support: same UX, same crypto core, per-OS mount adapter
 Requirement: a Mac user gets the same experience and security as on Windows, but the technology under it may differ;
@@ -55,11 +63,14 @@ a vault is not carried across OSes ("Mac opens a Mac-formatted vault only"). Mod
 - Security parity holds (no plaintext at rest, keys in RAM), but macFUSE is a third-party kernel extension: a larger
   trusted-code surface than Windows' built-in iSCSI. Recorded, not a blocker.
 Only Windows is built. Mount stays behind `BlockDevice`, with no coupling between crypto and mount.
+Why: a Mac user is to get the same experience and security as on Windows, with one crypto core to audit.
 Superseded in part: there is no `install` command that detects the machine; the Windows service comes from the MSI.
+Replaced by: in part: the `install` command. The Windows service comes from the MSI.
 Superseded in part by "2026-12-26 · shared vaults: verdict and design": a shared vault is carried between Windows and
 macOS, so "a Mac opens a Mac-formatted vault only" and "OS-scoped by design" hold for NTFS vaults alone. The Mac adapter
 is not macFUSE, APFS and a LaunchDaemon, but the built-in NFS client, exFAT and no service. The shared crypto core and
 the clean refusal of an NTFS vault stay.
+Replaced by: 2026-12-26 · shared vaults: verdict and design, for vaults carried between systems and the Mac adapter.
 
 ## 2026-12-16 · master and XTS keys page-locked with `region` 4.0.2
 `region::lock(ptr, len)` is safe and returns a `LockGuard` that calls `VirtualUnlock` on drop; the lock rounds to page
@@ -70,6 +81,7 @@ Lock failure returns `VaultError::Lock` from `create` and `unlock`, never an unl
 on Windows only; elsewhere they are 16384, the page size of Apple silicon (2026-12-26, for the Mac). Drop order is explicit:
 `Locked::drop` sets the value to `None` in place first (`Zeroizing` bytes, or the zeroize-on-drop AES schedule), then
 the guard unlocks the still-mapped pages, then the slot frees. No key bytes are copied to unlocked heap after locking.
+Why: keys must not reach the pagefile, and a vault whose keys cannot be locked must not open.
 
 ## 2026-12-16 · limits of key handling
 - Only the master key and the XTS schedules are page-locked. The password and the wrapping key (KEK) are zeroised on
@@ -87,18 +99,25 @@ the guard unlocks the still-mapped pages, then the slot frees. No key bytes are 
 - Not in v0.1.0: password change or rewrap, header repair, SCSI command queueing, a keyfile or FIDO2 factor, multi-user
   installs, macOS.
 
+Why: not recorded
+
 ## 2026-12-16 · service acts on vault paths only as the client
 The SYSTEM service no longer trusts paths in the user's `vaults.toml`. For `on` it impersonates the client, then reads
 the registry, opens the vault file read/write and checks the mount folder (exists, is a folder, is empty, the client
 can open it for write, not a junction or symlink: opened with `FILE_FLAG_OPEN_REPARSE_POINT`). It keeps the vault file
 handle and serves that handle, not the path, then stops impersonating before the iSCSI target and mount.
+Why: a path in a user's file must not give the SYSTEM service more access than that user has.
 Superseded in part: the mount-folder race that was left open here is closed. The folder is held without delete sharing
 until the mount finishes, and WMI replaced the PowerShell storage cmdlets (`src/mount.rs`, `src/storage.rs`).
+Replaced by: in part: the open mount-folder race. The folder is held until the mount finishes, and WMI does the storage
+steps.
 
 ## 2026-12-16 · up to ten vaults on at once
 The first version always used port 3260, so only one vault could be on. Each vault now binds the first free port in
 3260-3269 and sets the INQUIRY serial to the vault name, so up to ten vaults can be on at once.
+Why: with one fixed port only one vault could be on.
 Superseded: Windows picks the port, the serial is random and the limit is per account; see "service gaps closed" below.
+Replaced by: 2026-12-24 · service gaps closed after the second review, for the ports, the serial and the limit.
 
 ## 2026-12-23 · installer adds PATH and grants the installing user directly
 So that installing is the whole setup, the MSI adds the install folder to the system `PATH` and names the installing
@@ -112,10 +131,13 @@ signed-in user. Behaviour that follows:
 - Upgrading from 0.1.2 or older recreates the group, because the old uninstall deletes it: members added by hand must
   be added again. Later upgrades keep the group.
 
+Why: installing is to be the whole setup, without a sign-out.
+
 ## 2026-12-23 · the elevated install step creates the group
 `setup.ps1`, run deferred as SYSTEM, creates `rsvault Users` and sets the service arguments. An immediate custom action
 runs with the launching user's filtered token and cannot create a group, so installs from a normal session failed with
 1603. Rejected: a bootstrapper; the service resolving the group by name.
+Why: an immediate custom action cannot create a group, so installs from a normal session failed.
 
 ## 2026-12-23 · the Vault window is egui, in the same crate and MSI
 A second binary, `rsvault-gui.exe`, with the Start menu shortcut and window title "Vault". The crate, folder and command
@@ -123,17 +145,22 @@ stay `rsvault`. egui and eframe are pure Rust, so the password stays in our own 
 in `src/ops/` instead of running the CLI, so no password goes over a pipe between processes. Closing the window leaves
 vaults on, as the service serves them. It ships in the MSI only: the zip is the CLI without a service, where `on` and
 `off` cannot work. Rejected: Tauri; Slint; shelling out to the CLI; locking on close; a separate installer.
+Why: pure Rust keeps the password in our own process memory.
 Superseded (names): see "2026-12-25 · rsvault is renamed to vvault".
+Replaced by: 2026-12-25 · rsvault is renamed to vvault, for the names only.
 
 ## 2026-12-23 · the window draws with wgpu
 eframe's `glow` renderer needs OpenGL 2.0 and the window exits without it, as seen in Windows
 Sandbox. `wgpu` starts there. Cost: a larger MSI (about 7.6 MB). Rejected: `glow`.
+Why: the `glow` renderer needs OpenGL 2.0, and the window exits without it.
 
 ## 2026-12-23 · what the window wipes of a password
 The typed characters live in one wiped-on-drop buffer that never reallocates, and egui's `TextEdit` is given only
 bullets, so its undo history and layout hold no password. Text in winit's and egui's input events (keys, paste, IME),
 text set through accessibility and the Windows clipboard are not wiped: that needs changes inside those libraries, and
 malware running as the user is already outside what rsvault protects against.
+Why: wiping the rest needs changes inside those libraries, and malware running as the user is outside the protection
+anyway.
 
 ## 2026-12-24 · components are a library module, the gallery is an example
 The window's controls live in the public module `rsvault::ui`, one file each, and know nothing about vaults; the binary
@@ -141,6 +168,7 @@ keeps screens, state and the worker. The gallery and the window use the same cod
 use yet raises no dead-code lint. The gallery is a Cargo example, `examples/gallery/`: `clippy --all-targets` checks it
 and it never ships in the MSI. Rejected: components inside the binary; a hidden gallery flag in the shipped exe; a
 separate crate before a second app needs one.
+Why: the gallery and the window use the same code, and one crate is enough until a second app needs the components.
 
 ## 2026-12-24 · New vault is a three-step wizard
 Name and size, then folder or drive, then password. Each step checks only its own fields and shows its own error, and
@@ -152,9 +180,12 @@ going back keeps what was typed. Rejected: one long dialog.
 - A creation that fails in the background returns to the last step with the error and empty passwords. Name, size and
   place are kept. Rejected: starting over at the first step.
 
+Why: not recorded
+
 ## 2026-12-24 · the window's size units are binary
 The size is a whole number plus `MB`, `GB` or `TB`, at least 8 MB. They are the units the command line calls `M`, `G` and
 `T`, so `1 GB` in the window is `--size 1G` (1024 MB), and the size shown on a vault's box is the number that was typed.
+Why: the window and the command line must mean the same by a size.
 Rejected: decimal units, which would make the window and the command line disagree; free text such as `64M`.
 
 ## 2026-12-24 · service gaps closed after the second review
@@ -170,20 +201,25 @@ What changed in behaviour with the batch A fixes (record and reasons per finding
   repairing its access list, because the path can be swapped for a link while SYSTEM works on it.
 - The log and the list of portals are in `service\` in the install folder, for SYSTEM and Administrators only.
 
+Why: the second review found these gaps; the reason for each is in `docs/redteam.md`.
+
 ## 2026-12-24 · the oldest silent connection makes room
 A target keeps at most 256 connections that have not proved the CHAP secret and drops the oldest for a new one; the
 initiator's session is not among them. Such a connection is read without blocking, because Windows lets no thread wake
 another's blocked read, and polled after 50 microseconds, doubling to 10 ms: a login must be over before a flood fills
 the list. Rejected: dropping the new connection, which let any account keep the
 initiator out; `shutdown` on the socket, which leaves the thread waiting.
+Why: dropping the new connection would let any account keep the initiator out.
 
 ## 2026-12-24 · the service does not wait for a reply to be read
 The reply is written into a pipe buffer that holds the largest one, and is not flushed. A flush waits for the client,
 which could hold a service thread for ever. Rejected: a flush with a deadline, which needs a second thread.
+Why: a flush waits for the client, which could hold a service thread for ever.
 
 ## 2026-12-24 · winget templates hold no version
 `scripts/winget-manifest.ps1` takes version and hash from the release's `SHA256SUMS`, so the files in
 `packaging/winget/` need no edit per release.
+Why: the files then need no edit per release.
 
 ## 2026-12-25 · rsvault is renamed to vvault
 Entries above keep the old name, as written at the time.
@@ -196,6 +232,8 @@ Entries above keep the old name, as written at the time.
   a compatibility layer.
 - The MSI keeps its `UpgradeCode`, so installing vvault removes rsvault in one run with one admin prompt; components
   whose install path changes get new GUIDs. Rejected: a separate uninstall.
+
+Why: one brand: a plain app name, and a command with its first letter doubled.
 
 ## 2026-12-26 · `on` accepts long passwords
 The service no longer refuses a password over 1024 bytes; the 64 KiB cap on a pipe message is the only upper bound of
@@ -283,6 +321,8 @@ the bar.
   vault is private on Windows.
 
 If either lets content be read or changed, shared vaults do not ship.
+Why: a new vault is to open on Windows and Mac, and in the tests another account got no content out of a protected Mac
+vault.
 
 Rejected:
 - An access list alone on Windows: paths on the volume do not check it.
@@ -322,6 +362,8 @@ one 512-byte write to the last sector of the disk was taken, where a full volume
 - Other disk images open normally while vaults are on. One that is opened in the second in which a vault opens can fail.
 - Sleep, a real second login and power loss are not tested. A logout was only imitated, by killing the server with its
   guard.
+
+Why: the verdict left writing while a vault opens and an early erase untested, and the release waited for both.
 
 Rejected: holding early writes until the owner has the volume, as the attacker's could end up in it.
 
@@ -364,6 +406,8 @@ scripts, 14 passes on 7 machines)
 - Not tested: Windows 11, sleep, a connection that stays away until Windows drops the disk, and policies for removable
   drives.
 
+Why: the method had been tried only on a virtual disk, and over iSCSI a right access list alone did not keep others out.
+
 Rejected: a first list with the owner alone. It also kept Windows from taking the disk offline, so the vault could neither
 open nor be detached.
 
@@ -399,6 +443,8 @@ NTFS path refuses a disk without a partition table unless the vault is new.
 - An older version still formats a damaged vault. Only an update helps.
 - An old copy of the first sector, from before the first `on`, under newer data still reads as new.
 
+Why: a damaged vault could be taken for a new one and formatted, which lost the names and places of its files.
+
 Rejected: a mark in the header, as that needs a new format version. Looking only at the start of the data area, as damage
 can take all of it.
 
@@ -421,6 +467,7 @@ Rejected: putting the file back in its place, as the other one may be wanted and
 Vault asked `mount` and read its text. Another account can mount a disk at a folder whose name holds a forged line
 (RM-07). `getmntinfo` gives fields, but needs `unsafe` in Rust, which this repo forbids. The guard program is C and is
 there already, so `vvault-mount-guard mounts` prints the fields with a NUL after each.
+Why: another account could mount a disk under a forged name, and reading the fields in Rust needs `unsafe`.
 
 Rejected: a crate for one call. `statfs` alone, as it waits for a mount that does not answer.
 
@@ -452,6 +499,8 @@ notes said, and may be needed again:
 - Time stamps: Windows' times show the same on the Mac. A Mac at UTC+8 stored its own with an offset of -8 h, which is
   the same moment; that Windows shows those right has not been looked at.
 
+Why: the product holds the code of the spike.
+
 ## 2026-12-28 · a dead link in place of the mount folder is removed
 A folder vault's folder is a link to its volume while the vault is on. `off` took away only the links that Windows lists.
 After the service was killed, or when Windows no longer listed the folder, the link stayed, `off` said ok, and every `on`
@@ -470,6 +519,8 @@ says that there is no such volume. `off` fails if the link stays.
   the kill, and one that was flushed, were there with their content, 12 of 12 times each.
 - Not tested: a power cut, which may leave the same link.
 
+Why: the link that stayed made every later `on` fail.
+
 Rejected: removing the link in the service, as SYSTEM would then delete at a path that a user controls.
 
 ## 2026-12-28 · checks on a Windows 11 PC and a Mac before 0.5.0
@@ -486,3 +537,13 @@ This adds to "Not tested" in the two entries of 2026-12-26 on shared vaults and 
 
 Why: the docs said that Windows 11 and sleep were not tested.
 
+## 2026-12-29 · vvault uses the shared project template
+The repo takes its CI, licence texts, command line rules and the form of its docs from the shared project template.
+Work lands on `dev`; `main` moves only at a release. The skill `skills/vvault/SKILL.md` replaces `docs/agents.md`, and
+`scripts/install.sh` installs only the skill. The Mac code is type-checked on Windows, with no hosted Mac. The
+dependency check looks at the two systems Vault is built for, Windows on x86-64 and macOS on Apple silicon.
+Why: the shared parts are kept in one place. `on` and `off` need the service, which only the MSI installs, and a second
+`vvault` could hide the installed one. Vault needs macOS 27, and no hosted Mac is used. Advisories in crates that only
+Linux builds use say nothing about Vault.
+Rejected: two texts for agents; `cargo install` or starting the MSI from `install.sh`; a hosted Mac job; an ignore line
+for each such advisory.
