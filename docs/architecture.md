@@ -131,7 +131,7 @@ thread, and writing a new vault file on a thread of its own, so the window stays
 vault is being created. Closing it otherwise leaves vaults on, because the service serves them, not the window.
 
 A new vault takes three steps: name and size, folder or drive letter, then the password twice. The window has no
-`--quick`, so it fills every vault it creates. It is drawn with its own square, flat egui components in `src/ui/`;
+`--quick`, so it fills every vault it creates. It is drawn with its own flat, rounded egui components in `src/ui/`;
 [ui.md](ui.md) describes them.
 
 The password fields keep the typed text in one wiped-on-drop buffer and hand egui only bullets. What that does not
